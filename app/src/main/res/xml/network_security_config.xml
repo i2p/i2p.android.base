@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- for UPnP via HTTP, default changed to false in Android 9 (API 28) -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
