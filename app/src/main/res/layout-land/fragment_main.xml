@@ -27,30 +27,12 @@
                 android:paddingRight="@dimen/activity_vertical_margin"
                 android:paddingTop="@dimen/activity_vertical_margin">
 
-                <ImageView
-                    android:id="@+id/console_lights"
-                    android:layout_width="fill_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1"
-                    android:adjustViewBounds="true"
-                    android:contentDescription="@string/desc_i2p_logo"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/routerlogo_0" />
-
                 <Button
                     android:id="@+id/router_onoff_button"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="56dp"
                     android:text="@string/router_start" />
-
-                <TextView
-                    android:id="@+id/router_hint"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:padding="8dp"
-                    android:accessibilityLiveRegion="polite" />
 
                 <LinearLayout
                     android:id="@+id/router_graceful_buttons"
@@ -84,6 +66,16 @@
                             android:text="@string/router_cancel_stop" />
                     </LinearLayout>
                 </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/console_lights"
+                    android:layout_width="fill_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:adjustViewBounds="true"
+                    android:contentDescription="@string/desc_i2p_logo"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/routerlogo_0" />
             </LinearLayout>
         </ScrollView>
 
@@ -166,12 +158,26 @@
         android:scrollbarStyle="outsideInset">
 
         <LinearLayout
-            android:id="@+id/status_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <include layout="@layout/console_status" />
+            <TextView
+                android:id="@+id/router_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="8dp"
+                android:accessibilityLiveRegion="polite" />
+
+            <LinearLayout
+                android:id="@+id/status_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <include layout="@layout/console_status" />
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 </LinearLayout>
