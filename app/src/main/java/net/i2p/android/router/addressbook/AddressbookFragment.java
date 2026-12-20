@@ -140,8 +140,11 @@ public class AddressbookFragment extends Fragment implements
         mRecyclerView.addItemDecoration(decoration);
 
         // Initialize the adapter in case the RouterService has not been created
-        if (Util.getRouterContext() == null)
-            mAdapter.setAddresses(null);
+        if (Util.getRouterContext() == null) {
+            // The initial stopped placeholder is already in the adapter.
+            // No diff is dispatched for identical data.
+            mRecyclerView.setLoading(false);
+        }
     }
 
     @Override
@@ -282,6 +285,7 @@ public class AddressbookFragment extends Fragment implements
                 mAdapter.setAddresses(null);
             else
                 mAdapter.setAddresses(new ArrayList<AddressEntry>());
+            mRecyclerView.setLoading(false);
         }
     }
 }
