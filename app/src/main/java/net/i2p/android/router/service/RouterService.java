@@ -154,12 +154,24 @@ public class RouterService extends Service {
             {
                 return START_NOT_STICKY;
             }
+            // Promote before starting any worker, including on restart. Android can
+            // revoke the background-start exemption after the receiver returns.
+            try {
+                _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                    startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                else
+                    startForeground(1337, _statusBar.getNote());
+            } catch (IllegalStateException | SecurityException denied) {
+                Util.e("Router foreground start denied", denied);
+                _statusBar.remove();
+                stopSelf();
+                return START_NOT_STICKY;
+            }
             _receiver = new I2PReceiver(this);
             if(Connectivity.isConnected(this)) {
                 if(restart) {
                     _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_restarting);
-                } else {
-                    _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
                 }
                 setState(State.STARTING);
                 _starterThread = new Thread(new Starter());
@@ -172,24 +184,6 @@ public class RouterService extends Service {
         }
         _handler.removeCallbacks(_updater);
         _handler.postDelayed(_updater, 50);
-
-        // We need to *not* check if we're restarting on Android greater than Oreo due to
-        // changes in how notifications work and the use of NotificationChannels.
-        if(!restart) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-            } else {
-                startForeground(1337, _statusBar.getNote());
-            }
-        } else {
-            if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForeground(1337, _statusBar.getNote());
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-            }
-        }
-
 
         //return START_STICKY;
         return START_NOT_STICKY;
