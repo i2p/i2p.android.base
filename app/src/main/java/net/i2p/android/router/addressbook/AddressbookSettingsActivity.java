@@ -1,20 +1,23 @@
 package net.i2p.android.router.addressbook;
 
-import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.AtomicFile;
 import android.os.Bundle;
 //import android.support.v7.app.AppCompatActivity;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 //import android.support.v7.widget.Toolbar;
 import androidx.appcompat.widget.Toolbar;
-import android.view.View;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.Toast;
 
 import net.i2p.android.router.R;
 import net.i2p.android.util.LocaleManager;
-import net.i2p.util.FileUtil;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -22,10 +25,13 @@ import java.io.IOException;
 
 public class AddressbookSettingsActivity extends AppCompatActivity {
 
-    private EditText text_content_subscriptions;
-    private Button btn_save_subscriptions;
-    private String filename = "/addressbook/subscriptions.txt";
-    private File i2pDir;
+    // Serialize reads and writes across activity recreation.
+    private static final Executor IO = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private EditText editor;
+    private Button saveButton;
+    private AtomicFile subscriptions;
+    private boolean loaded;
 
     private final LocaleManager localeManager = new LocaleManager();
 
@@ -41,55 +47,71 @@ public class AddressbookSettingsActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
-        text_content_subscriptions = (EditText) findViewById(R.id.subscriptions_content);
-        btn_save_subscriptions = (Button) findViewById(R.id.button_save_subscriptions);
-        init_actions();
-        i2pDir = new File(getFilesDir(), filename);
-        load();
+        editor = findViewById(R.id.subscriptions_content);
+        saveButton = findViewById(R.id.button_save_subscriptions);
+        subscriptions = new AtomicFile(new File(getFilesDir(), "addressbook/subscriptions.txt"));
+        saveButton.setOnClickListener(v -> save());
+        loaded = savedInstanceState != null && savedInstanceState.getBoolean("loaded");
+        setEditing(loaded);
+        if (!loaded)
+            IO.execute(this::load);
     }
 
-    private void init_actions() {
-        btn_save_subscriptions.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View view) {
-                Context context = getApplicationContext();
-                CharSequence text;
-                if (save()) {
-                    text = "subscriptions.txt successfully saved!";
-                } else {
-                    text = "there was a problem saving subscriptions.txt! Try fix permissions or reinstall i2p.";
-                }
-                Toast.makeText(context, text, Toast.LENGTH_SHORT).show();
-            }
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        // Android restores the EditText, including any unsaved changes.
+        state.putBoolean("loaded", loaded);
+    }
+
+    private void setEditing(boolean enabled) {
+        editor.setEnabled(enabled);
+        saveButton.setEnabled(enabled);
+    }
+
+    private void load() {
+        try {
+            String text = new String(subscriptions.readFully(), StandardCharsets.UTF_8);
+            main.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                editor.setText(text);
+                loaded = true;
+                setEditing(true);
+            });
+        } catch (IOException e) {
+            main.post(() -> {
+                if (!isDestroyed() && !isFinishing())
+                    Toast.makeText(this, R.string.subscriptions_read_failed, Toast.LENGTH_LONG).show();
+            });
+        }
+    }
+
+    private void save() {
+        String text = editor.getText().toString();
+        saveButton.setEnabled(false);
+        IO.execute(() -> {
+            boolean success = write(subscriptions, text);
+            main.post(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                saveButton.setEnabled(true);
+                Toast.makeText(this, success ? R.string.subscriptions_saved :
+                        R.string.subscriptions_write_failed, Toast.LENGTH_SHORT).show();
+            });
         });
     }
 
-    private boolean load() {
-        String res = FileUtil.readTextFile(i2pDir.getAbsolutePath(), -1, true);
-        if (res != null && res.length() > 0) {
-            text_content_subscriptions.setText(res);
-            return true;
-        }
-        Context context = getApplicationContext();
-        CharSequence text = "Sorry, could not load subscriptions.txt!";
-        Toast.makeText(context, text, Toast.LENGTH_SHORT).show();
-        return false;
-    }
-
-    private boolean save() {
-        //
-        String content = text_content_subscriptions.getText().toString();
-        FileOutputStream out = null;
+    static boolean write(AtomicFile file, String text) {
+        FileOutputStream stream = null;
         try {
-            out = new FileOutputStream(i2pDir);
-            byte[] contentInBytes = content.getBytes();
-            out.write(contentInBytes);
-            out.close();
+            stream = file.startWrite();
+            stream.write(text.getBytes(StandardCharsets.UTF_8));
+            stream.getFD().sync();
+            file.finishWrite(stream);
             return true;
-        } catch (Exception e) {
-            e.printStackTrace();
+        } catch (IOException e) {
+            if (stream != null)
+                file.failWrite(stream);
             return false;
-        } finally {
-        	if (out != null) try {out.close(); } catch (IOException ioe) {}
         }
     }
 
