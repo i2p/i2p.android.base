@@ -1,9 +1,18 @@
 package net.i2p.android;
 
+import android.content.Context;
+import android.os.Bundle;
 import androidx.test.core.app.ActivityScenario;
+import com.androidplot.xy.XYPlot;
+import net.i2p.android.router.addressbook.AddressbookAddWizardModel;
+import net.i2p.android.router.stats.RateGraphFragment;
+import net.i2p.android.router.util.NamingServiceUtil;
+import org.junit.After;
+import static org.junit.Assert.*;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 
 import net.i2p.android.router.R;
+import net.i2p.android.wizard.model.I2PDestinationPage;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -34,7 +43,48 @@ public class I2PActivityTest {
 
     @Before
     public void setUp() {
+        Context context = getInstrumentation().getTargetContext();
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+                .edit().putString(context.getString(R.string.PREF_LANGUAGE), "en").commit();
+        context.getSharedPreferences("net.i2p.android.router", Context.MODE_PRIVATE).edit()
+                .putBoolean("app.dialog.configureBrowser", false)
+                .putBoolean("app.dialog.configureBattery", false).commit();
         scenario = ActivityScenario.launch(I2PActivity.class);
+    }
+
+    @After
+    public void closeActivity() {
+        if (scenario != null)
+            scenario.close();
+    }
+
+    @Test
+    public void graphSurvivesRecreation() {
+        scenario.onActivity(activity -> {
+            RateGraphFragment fragment = RateGraphFragment.newInstance("bw.sendRate", 60000);
+            activity.getSupportFragmentManager().beginTransaction()
+                    .add(android.R.id.content, fragment, "plot").commitNow();
+            assertTrue(fragment.requireView() instanceof XYPlot);
+        });
+        scenario.recreate();
+        scenario.onActivity(activity -> assertTrue(activity.getSupportFragmentManager()
+                .findFragmentByTag("plot").requireView() instanceof XYPlot));
+    }
+
+    @Test
+    public void incompleteAddressWizard() {
+        scenario.onActivity(activity -> {
+            AddressbookAddWizardModel model = new AddressbookAddWizardModel(activity);
+            Bundle state = new Bundle();
+            state.putBundle("obsolete page", new Bundle());
+            state.putBundle(activity.getString(R.string.addressbook_add_wizard_k_name), null);
+            model.load(null);
+            model.load(state);
+            assertNotNull(model.findByKey(activity.getString(R.string.addressbook_add_wizard_k_destination)));
+            assertFalse(((I2PDestinationPage) model.getCurrentPageSequence().get(1)).isValid());
+            NamingServiceUtil.addFromWizard(activity, "privatehosts.txt", null);
+            NamingServiceUtil.addFromWizard(activity, "privatehosts.txt", model.save());
+        });
     }
 
     @Test
