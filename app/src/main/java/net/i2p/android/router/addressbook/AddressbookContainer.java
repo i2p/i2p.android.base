@@ -1,7 +1,6 @@
 package net.i2p.android.router.addressbook;
 
 import android.app.Activity;
-import android.app.SearchManager;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -34,8 +33,6 @@ import net.lucode.hackware.magicindicator.buildins.commonnavigator.CommonNavigat
 
 import net.i2p.android.router.R;
 import net.i2p.android.router.util.NamingServiceUtil;
-import net.i2p.android.router.util.Util;
-import net.i2p.client.naming.NamingService;
 import net.lucode.hackware.magicindicator.buildins.commonnavigator.abs.CommonNavigatorAdapter;
 import net.lucode.hackware.magicindicator.buildins.commonnavigator.abs.IPagerIndicator;
 import net.lucode.hackware.magicindicator.buildins.commonnavigator.abs.IPagerTitleView;
@@ -163,14 +160,10 @@ public class AddressbookContainer extends Fragment
     @Override
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
         inflater.inflate(R.menu.container_addressbook_actions, menu);
-        Activity activity = getActivity();
-        if (activity != null) {
-            SearchManager searchManager = (SearchManager) activity.getSystemService(Context.SEARCH_SERVICE);
-            MenuItem searchItem = menu.findItem(R.id.action_search_addressbook);
-            SearchView searchView = (SearchView) MenuItemCompat.getActionView(searchItem);
-            searchView.setSearchableInfo(searchManager.getSearchableInfo(activity.getComponentName()));
-            searchView.setOnQueryTextListener(this);
-        }
+        // Filtering is local. No searchable activity or system search binder is needed.
+        MenuItem searchItem = menu.findItem(R.id.action_search_addressbook);
+        SearchView searchView = (SearchView) MenuItemCompat.getActionView(searchItem);
+        searchView.setOnQueryTextListener(this);
     }
 
     @Override
@@ -228,10 +221,8 @@ public class AddressbookContainer extends Fragment
         if (requestCode == ADD_WIZARD_REQUEST &&
                 resultCode == Activity.RESULT_OK) {
             // Save the new entry
-            Bundle entryData = data.getExtras().getBundle(ADD_WIZARD_DATA);
-            NamingService ns = NamingServiceUtil.getNamingService(Util.getRouterContext(),
-                    AddressbookFragment.PRIVATE_BOOK);
-            NamingServiceUtil.addFromWizard(getActivity(), ns, entryData, false);
+            Bundle entryData = data == null ? null : data.getBundleExtra(ADD_WIZARD_DATA);
+            NamingServiceUtil.addFromWizard(requireContext(), AddressbookFragment.PRIVATE_BOOK, entryData);
             // The loader will be notified by the NamingService
         }
     }

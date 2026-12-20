@@ -430,4 +430,6 @@
     <string name="unset">Unset</string>
     <string name="running_background">I2P is running in the background</string>
     <string name="graph_unavailable">Unable to display this graph.</string>
+    <string name="addressbook_invalid_entry">Check the host name and destination. The address could not be resolved.</string>
+    <string name="addressbook_add_failed">Could not add the address. Check that the router is running and the name is unused.</string>
 </resources>

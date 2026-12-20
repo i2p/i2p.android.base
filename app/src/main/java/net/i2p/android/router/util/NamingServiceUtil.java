@@ -21,78 +21,57 @@ import java.util.Locale;
 public class NamingServiceUtil {
     private static final String DEFAULT_NS = "BlockfileNamingService";
 
-    public static boolean addFromWizard(
-            Context ctx, NamingService ns, Bundle data, boolean replace) {
-        boolean success = false;
+    private static String pageValue(Bundle data, String key) {
+        Bundle page = data == null ? null : data.getBundle(key);
+        String value = page == null ? null : page.getString(Page.SIMPLE_DATA_KEY);
+        return value == null ? "" : value.trim();
+    }
 
-        // Get the Bundle keys
-        Resources res = ctx.getResources();
-
-        String kHostName = res.getString(R.string.addressbook_add_wizard_k_name);
-        String kDest = res.getString(R.string.addressbook_add_wizard_k_destination);
-
-        String hostName = data.getBundle(kHostName).getString(Page.SIMPLE_DATA_KEY);
-        String host;
-        try {
-            // Already validated, won't throw IAE
-            // ^^^ NOT TRUE ticket #2489 ^^^
-            host = toASCII(res, hostName);
-        } catch (IllegalArgumentException iae) {
-            Toast.makeText(ctx,
-                           iae.getMessage(),
-                           Toast.LENGTH_LONG).show();
-            return false;
+    public static void addFromWizard(Context context, String book, Bundle data) {
+        Context app = context.getApplicationContext();
+        Resources res = context.getResources();
+        String name = pageValue(data, res.getString(R.string.addressbook_add_wizard_k_name));
+        String dest = pageValue(data, res.getString(R.string.addressbook_add_wizard_k_destination))
+                .split(":", 2)[0].trim();
+        String error = res.getString(R.string.addressbook_invalid_entry);
+        if (name.isEmpty() || dest.isEmpty()) {
+            Toast.makeText(app, error, Toast.LENGTH_LONG).show();
+            return;
         }
-        String displayHost = host.equals(hostName) ? hostName :
-                                                     hostName + " (" + host + ')';
 
-        String dest = data.getBundle(kDest).getString(Page.SIMPLE_DATA_KEY).split(":")[0];
-        Destination destination = new Destination();
-        if (dest.endsWith(".b32.i2p")) {
-            NamingService dns = NamingServiceUtil.getNamingService(Util.getRouterContext(),"");
-            destination = dns.lookup(dest);
-            int i = 0;
-            while (destination == null) {
-                dns = NamingServiceUtil.getNamingService(Util.getRouterContext(),"");
-                destination = dns.lookup(dest);
-                try {
-                    Thread.sleep(1000);
-                } catch (InterruptedException e) {
-                    e.printStackTrace();
-                }
-                i++;
-                if (i > 500){
-                    break;
-                }
-            }
-        } else {
+        android.os.AsyncTask.SERIAL_EXECUTOR.execute(() -> {
             try {
-                destination.fromBase64(dest);
-            } catch (DataFormatException e) {
-                e.printStackTrace();
+                String host = toASCII(res, name);
+                RouterContext ctx = Util.getRouterContext();
+                if (ctx == null) {
+                    notifyError(app, R.string.addressbook_add_failed);
+                    return;
+                }
+                Destination destination;
+                if (dest.endsWith(".b32.i2p")) {
+                    destination = ctx.namingService().lookup(dest);
+                } else {
+                    destination = new Destination();
+                    destination.fromBase64(dest);
+                }
+                if (destination == null || destination.toBase64() == null) {
+                    notifyError(app, R.string.addressbook_invalid_entry);
+                    return;
+                }
+                NamingService ns = getNamingService(ctx, book);
+                if (ns.lookup(host) != null || !ns.putIfAbsent(host, destination))
+                    notifyError(app, R.string.addressbook_add_failed);
+            } catch (DataFormatException | IllegalArgumentException e) {
+                notifyError(app, R.string.addressbook_invalid_entry);
+            } catch (IllegalStateException e) {
+                notifyError(app, R.string.addressbook_add_failed);
             }
-        }
-        // Check if already in addressbook
-        Destination oldDest = ns.lookup(host);
-        if (oldDest != null) {
-            if (destination.toBase64().equals(oldDest.toBase64()))
-                Toast.makeText(ctx,
-                        "Host name " + displayHost + " is already in address book, unchanged.",
-                        Toast.LENGTH_LONG).show();
-            else if (!replace)
-                Toast.makeText(ctx,
-                        "Host name " + displayHost + " is already in address book with a different Destination.",
-                        Toast.LENGTH_LONG).show();
-        } else {
-            // Put the new host name
-            success = ns.put(host, destination);
-            if (!success)
-                Toast.makeText(ctx,
-                        "Failed to add Destination " + displayHost + " to naming service " + ns.getName(),
-                        Toast.LENGTH_LONG).show();
-        }
+        });
+    }
 
-        return success;
+    private static void notifyError(Context app, int message) {
+        new android.os.Handler(app.getMainLooper()).post(() ->
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show());
     }
 
     /** @return the NamingService for the current file name, or the root NamingService */
