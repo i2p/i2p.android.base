@@ -8,6 +8,7 @@ import androidx.core.util.Pair;
 import androidx.core.view.ViewCompat;
 //import android.support.v7.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.DiffUtil;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,6 +35,23 @@ public class TunnelEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     private final TunnelListFragment.OnTunnelSelectedListener mListener;
     private final FragmentUtils.TwoPaneProvider mTwoPane;
     private List<TunnelEntry> mTunnels;
+    private List<Row> rows = new ArrayList<>();
+
+    // TunnelEntry reads a live controller. Snapshot the displayed values before
+    // its state changes, or old and new entries will always compare equal.
+    private static final class Row {
+        final TunnelEntry entry;
+        final String name, description, link;
+        final int status;
+
+        Row(TunnelEntry entry) {
+            this.entry = entry;
+            name = entry.getName();
+            description = entry.getDescription();
+            link = entry.getTunnelLink(false);
+            status = entry.getStatus();
+        }
+    }
     /**
      * The current activated item position. Only used on tablets.
      */
@@ -72,24 +90,47 @@ public class TunnelEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
     }
 
     public void setTunnels(List<TunnelEntry> tunnels) {
+        List<Row> old = rows;
+        List<Row> next = new ArrayList<>();
+        if (tunnels != null) {
+            for (TunnelEntry entry : tunnels)
+                next.add(new Row(entry));
+        }
         mTunnels = tunnels;
-        notifyDataSetChanged();
+        rows = next;
+        if (old.isEmpty() || next.isEmpty()) {
+            // The adapter displays one placeholder row for an empty list.
+            if (next.isEmpty()) clearActivatedPosition();
+            notifyDataSetChanged();
+            return;
+        }
+        DiffUtil.DiffResult changes = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            public int getOldListSize() { return old.size(); }
+            public int getNewListSize() { return next.size(); }
+            public boolean areItemsTheSame(int i, int j) {
+                return old.get(i).entry.getController() == next.get(j).entry.getController();
+            }
+            public boolean areContentsTheSame(int i, int j) {
+                Row a = old.get(i);
+                Row b = next.get(j);
+                return a.entry.getId() == b.entry.getId() && a.status == b.status &&
+                        a.name.equals(b.name) && a.description.equals(b.description) &&
+                        a.link.equals(b.link);
+            }
+        });
+        if (mActivatedPosition >= 0 && mActivatedPosition < old.size())
+            mActivatedPosition = changes.convertOldPositionToNew(mActivatedPosition);
+        changes.dispatchUpdatesTo(this);
     }
 
     public void addTunnel(TunnelEntry tunnel) {
-        if (mTunnels == null)
-            mTunnels = new ArrayList<TunnelEntry>();
-        boolean wasEmpty = mTunnels.isEmpty();
-        mTunnels.add(tunnel);
-        if (wasEmpty) {
-            notifyDataSetChanged();
-        } else {
-            notifyItemInserted(mTunnels.size() - 1);
-        }
+        List<TunnelEntry> next = mTunnels == null ? new ArrayList<>() : new ArrayList<>(mTunnels);
+        next.add(tunnel);
+        setTunnels(next);
     }
 
     public TunnelEntry getTunnel(int position) {
-        if (position < 0)
+        if (mTunnels == null || position < 0 || position >= mTunnels.size())
             return null;
 
         return mTunnels.get(position);
@@ -172,28 +213,21 @@ public class TunnelEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
                 ViewCompat.setTransitionName(tvh.status,
                         "status" + tunnel.getId());
 
-                tvh.name.setText(tunnel.getName());
-                tvh.description.setText(tunnel.getDescription());
-                tvh.interfacePort.setText(tunnel.getTunnelLink(false));
+                tvh.name.setText(rows.get(position).name);
+                tvh.description.setText(rows.get(position).description);
+                tvh.interfacePort.setText(rows.get(position).link);
 
                 tvh.itemView.setSelected(mTwoPane.isTwoPane() && position == mActivatedPosition);
                 tvh.itemView.setOnClickListener(new View.OnClickListener() {
                     @Override
                     public void onClick(View view) {
-                        // TODO
-                        // lint priority 8/10
-                        // lint: Do not treat position as fixed; only use immediately and call holder.getAdapterPosition() to look it up later
-                        // javadocs: Note that unlike ListView, RecyclerView will not call this method again
-                        // if the position of the item changes in the data set unless the item itself is invalidated
-                        // or the new position cannot be determined.
-                        // For this reason, you should only use the position parameter while acquiring
-                        // the related data item inside this method and should not keep a copy of it.
-                        // If you need the position of an item later on (e.g. in a click listener),
-                        // use RecyclerView.ViewHolder.getAdapterPosition() which will have the updated adapter position.
+                        int current = tvh.getBindingAdapterPosition();
+                        if (current == RecyclerView.NO_POSITION) return;
                         int oldPosition = mActivatedPosition;
-                        mActivatedPosition = position;
-                        notifyItemChanged(oldPosition);
-                        notifyItemChanged(position);
+                        mActivatedPosition = current;
+                        if (oldPosition >= 0 && oldPosition < getItemCount())
+                            notifyItemChanged(oldPosition);
+                        notifyItemChanged(current);
                         Pair<View, String> statusPair = Pair.create(
                                 (View)tvh.status,
                                 ViewCompat.getTransitionName(tvh.status));
