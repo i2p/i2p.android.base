@@ -271,6 +271,7 @@ public class AddressbookFragment extends Fragment implements
         if (loader.getId() == (PRIVATE_BOOK.equals(mBook) ?
                 PRIVATE_LOADER_ID : ROUTER_LOADER_ID)) {
             mAdapter.setAddresses(data);
+            mRecyclerView.setLoading(false);
         }
     }
 

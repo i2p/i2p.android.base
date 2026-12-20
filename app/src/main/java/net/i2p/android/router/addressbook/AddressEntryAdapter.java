@@ -3,7 +3,10 @@ package net.i2p.android.router.addressbook;
 import android.content.Context;
 import androidx.annotation.NonNull;
 //import android.support.v7.widget.RecyclerView;
+import androidx.recyclerview.widget.AsyncListDiffer;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
+import java.util.Collections;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,7 +21,25 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         AlphanumericHeaderAdapter.SortedAdapter {
     private Context mCtx;
     private AddressbookFragment.OnAddressSelectedListener mListener;
-    private List<AddressEntry> mAddresses;
+    // Include the placeholder in the diff so transitions to/from one row
+    // produce valid RecyclerView insert/remove positions.
+    private static final AddressEntry STOPPED = new AddressEntry("", null);
+    private static final AddressEntry EMPTY = new AddressEntry("", null);
+    private final AsyncListDiffer<AddressEntry> rows = new AsyncListDiffer<>(this,
+            new DiffUtil.ItemCallback<AddressEntry>() {
+                @Override
+                public boolean areItemsTheSame(AddressEntry a, AddressEntry b) {
+                    if (a == STOPPED || a == EMPTY || b == STOPPED || b == EMPTY)
+                        return a == b;
+                    return a.getHostName().equals(b.getHostName());
+                }
+
+                @Override
+                public boolean areContentsTheSame(AddressEntry a, AddressEntry b) {
+                    // Empty-state text can depend on the active search.
+                    return a != EMPTY && java.util.Objects.equals(a.getDestination(), b.getDestination());
+                }
+            });
 
     public static class SimpleViewHolder extends RecyclerView.ViewHolder {
         public SimpleViewHolder(View itemView) {
@@ -41,20 +62,23 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         super();
         mCtx = context;
         mListener = listener;
-        setHasStableIds(true);
+        setHasStableIds(true); // Required by StickyHeadersBuilder.
+        rows.submitList(Collections.singletonList(STOPPED));
     }
 
     public void setAddresses(List<AddressEntry> addresses) {
-        mAddresses = addresses;
-        notifyDataSetChanged();
+        if (addresses == null || addresses.isEmpty())
+            rows.submitList(Collections.singletonList(addresses == null ? STOPPED : EMPTY));
+        else
+            rows.submitList(addresses);
     }
 
     public AddressEntry getAddress(int position) {
-        if (mAddresses == null || mAddresses.isEmpty() ||
-                position < 0 || position >= mAddresses.size())
+        List<AddressEntry> current = rows.getCurrentList();
+        if (position < 0 || position >= current.size())
             return null;
-
-        return mAddresses.get(position);
+        AddressEntry entry = current.get(position);
+        return entry == STOPPED || entry == EMPTY ? null : entry;
     }
 
     @NonNull
@@ -69,9 +93,10 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
 
     @Override
     public int getItemViewType(int position) {
-        if (mAddresses == null)
+        AddressEntry entry = rows.getCurrentList().get(position);
+        if (entry == STOPPED)
             return R.string.router_not_running;
-        else if (mAddresses.isEmpty())
+        else if (entry == EMPTY)
             return R.layout.listitem_empty;
         else
             return R.layout.listitem_address;
@@ -126,20 +151,22 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         }
     }
 
+    @Override
+    public long getItemId(int position) {
+        AddressEntry entry = rows.getCurrentList().get(position);
+        if (entry == STOPPED) return -2;
+        if (entry == EMPTY) return -3;
+        // Use the same identity as the diff even when a destination changes.
+        String host = entry.getHostName();
+        long id = 17;
+        for (int i = 0; i < host.length(); i++)
+            id = 31 * id + host.charAt(i);
+        return id & Long.MAX_VALUE;
+    }
+
     // Return the size of the dataset (invoked by the layout manager)
     @Override
     public int getItemCount() {
-        if (mAddresses == null || mAddresses.isEmpty())
-            return 1;
-
-        return mAddresses.size();
-    }
-
-    public long getItemId(int position) {
-        AddressEntry address = getAddress(position);
-        if (address == null)
-            return Integer.MAX_VALUE;
-
-        return address.hashCode();
+        return rows.getCurrentList().size();
     }
 }
