@@ -433,4 +433,8 @@
     <string name="addressbook_invalid_entry">Check the host name and destination. The address could not be resolved.</string>
     <string name="addressbook_add_failed">Could not add the address. Check that the router is running and the name is unused.</string>
     <string name="web_unavailable">Unable to open this page. Check Android System WebView.</string>
+    <string name="sam_request">SAM connection request</string>
+    <string name="sam_review">Allow an app to connect through I2P? Only allow a connection you just requested. The app supplies its own name.</string>
+    <string name="sam_allow_once">Allow once</string>
+    <string name="sam_deny">Deny</string>
 </resources>

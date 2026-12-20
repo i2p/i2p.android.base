@@ -75,7 +75,35 @@ public class I2PActivity extends I2PActivityBase implements
         });
         // Give the SlidingTabLayout the ViewPager
         mSlidingTabLayout.setViewPager(mViewPager);
+        AndroidSAMSecureSession.requests().observe(this, this::showSamRequest);
+    }
 
+    private androidx.appcompat.app.AlertDialog samDialog;
+
+    private void showSamRequest(AndroidSAMSecureSession.Request request) {
+        if (samDialog != null) {
+            samDialog.dismiss();
+            samDialog = null;
+        }
+        if (request == null || isFinishing())
+            return;
+        String message = getString(R.string.sam_review);
+        if (!request.name.isEmpty())
+            message += "\n\n" + getString(R.string.settings_confirm_sam_id) + " " + request.name;
+        samDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.sam_request)
+                .setMessage(message)
+                .setPositiveButton(R.string.sam_allow_once, (dialog, which) -> request.answer(true))
+                .setNegativeButton(R.string.sam_deny, (dialog, which) -> request.answer(false))
+                .setOnCancelListener(dialog -> request.answer(false))
+                .show();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (samDialog != null)
+            samDialog.dismiss();
+        super.onDestroy();
     }
 
     public static class ViewPagerAdapter extends MemoryFragmentPagerAdapter {
@@ -161,12 +189,6 @@ public class I2PActivity extends I2PActivityBase implements
                 if (mViewPager.getCurrentItem() != 0)
                     mViewPager.setCurrentItem(0, false);
                 autoStart();
-                break;
-            case "net.i2p.android.router.service.APPROVE_SAM":
-                Util.w("Affirmed SAM Connection");
-                String ID = extra.getString("ID");
-                Util.d("SAM ID was: " + ID);
-                AndroidSAMSecureSession.affirmResult(ID);
                 break;
             case Intent.ACTION_PICK:
                 mViewPager.setFixedPage(2, R.string.select_an_address);

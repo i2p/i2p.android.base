@@ -1,6 +1,10 @@
 package net.i2p.android;
 
 import android.content.Context;
+import net.i2p.android.router.service.AndroidSAMSecureSession;
+import java.util.Properties;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import android.os.Bundle;
 import androidx.test.core.app.ActivityScenario;
 import com.androidplot.xy.XYPlot;
@@ -56,6 +60,31 @@ public class I2PActivityTest {
     public void closeActivity() {
         if (scenario != null)
             scenario.close();
+    }
+
+    @Test
+    public void samRequiresFreshConsentEvenForTheSameName() throws Exception {
+        AndroidSAMSecureSession session = new AndroidSAMSecureSession(getInstrumentation().getTargetContext());
+        Properties props = new Properties();
+        props.setProperty("USER", "test client");
+        for (boolean allow : new boolean[]{true, false}) {
+            FutureTask<Boolean> result = new FutureTask<>(() ->
+                    session.approveOrDenySecureSession(new Properties(), props));
+            new Thread(result).start();
+            try {
+                onView(withText(R.string.sam_request))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                        .check(matches(isDisplayed()));
+                if (allow)
+                    scenario.recreate();
+                onView(withText(allow ? R.string.sam_allow_once : R.string.sam_deny))
+                        .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(click());
+                assertEquals(allow, result.get(5, TimeUnit.SECONDS));
+            } finally {
+                result.cancel(true);
+            }
+            getInstrumentation().waitForIdleSync();
+        }
     }
 
     @Test

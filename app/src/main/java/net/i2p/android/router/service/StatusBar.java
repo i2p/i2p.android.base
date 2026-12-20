@@ -102,25 +102,6 @@ class StatusBar {
         update(title);
     }
 
-    public void replaceIntent(int icon, String text, PendingIntent pi) {
-        mNotifyBuilder.setContentIntent(pi);
-        mNotifyBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
-        mNotifyBuilder.setAutoCancel(true);
-        mNotifyBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
-        mNotifyBuilder.setSmallIcon(icon).setContentText(text);
-        update(null, text);
-    }
-
-    public void replaceIntent(int icon, int textResource, PendingIntent pi) {
-        String text = mCtx.getString(textResource);
-        mNotifyBuilder.setContentIntent(pi);
-        mNotifyBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
-        mNotifyBuilder.setAutoCancel(true);
-        mNotifyBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
-        mNotifyBuilder.setSmallIcon(icon).setContentText(text);
-        update(null, text);
-    }
-
     public void update(String title) {
         update(title, null);
     }
