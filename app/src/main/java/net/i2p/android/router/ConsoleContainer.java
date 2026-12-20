@@ -96,6 +96,18 @@ public class ConsoleContainer extends Fragment {
     }
 
     @Override
+    public void setUserVisibleHint(boolean visible) {
+        super.setUserVisibleHint(visible);
+        // FragmentPagerAdapter keeps adjacent pages started.
+        if (isAdded()) {
+            MainFragment console = (MainFragment) getChildFragmentManager()
+                    .findFragmentById(R.id.main_fragment);
+            if (console != null)
+                console.setConsoleVisible(visible);
+        }
+    }
+
+    @Override
     public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
         inflater.inflate(R.menu.activity_main_actions, menu);
     }
