@@ -15,7 +15,7 @@ import static junit.framework.Assert.assertSame;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 public class DomainSocketTest {
@@ -202,13 +202,13 @@ public class DomainSocketTest {
     @Test
     public void testSetKeepAlive() throws Exception {
         domainSocket.setKeepAlive(true);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
     public void testSetOOBInlineFalse() throws Exception {
         domainSocket.setOOBInline(false);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test(expected = UnsupportedOperationException.class)
@@ -219,7 +219,7 @@ public class DomainSocketTest {
     @Test
     public void testSetPerformancePreferences() throws Exception {
         domainSocket.setPerformancePreferences(0, 0, 0);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
@@ -237,7 +237,7 @@ public class DomainSocketTest {
     @Test
     public void testSetReuseAddress() throws Exception {
         domainSocket.setReuseAddress(true);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
@@ -255,7 +255,7 @@ public class DomainSocketTest {
     @Test
     public void testSetSoLinger() throws Exception {
         domainSocket.setSoLinger(true, 0);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
@@ -273,13 +273,13 @@ public class DomainSocketTest {
     @Test
     public void testSetTcpNoDelay() throws Exception {
         domainSocket.setTcpNoDelay(true);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
     public void testSetTrafficClass() throws Exception {
         domainSocket.setTrafficClass(0);
-        verifyZeroInteractions(mockSocket);
+        verifyNoMoreInteractions(mockSocket);
     }
 
     @Test
