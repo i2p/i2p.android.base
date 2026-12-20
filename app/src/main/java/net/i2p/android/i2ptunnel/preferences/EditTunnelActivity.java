@@ -34,8 +34,9 @@ public class EditTunnelActivity extends AppCompatActivity {
         setSupportActionBar(toolbar);
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
 
+        // Up navigation also needs the original tunnel after fragment restoration.
+        mTunnelId = getIntent().getIntExtra(TunnelDetailFragment.TUNNEL_ID, -1);
         if (savedInstanceState == null) {
-            mTunnelId = getIntent().getIntExtra(TunnelDetailFragment.TUNNEL_ID, 0);
             Fragment editFrag = GeneralTunnelPreferenceFragment.newInstance(mTunnelId);
             getSupportFragmentManager().beginTransaction()
                 .add(R.id.fragment, editFrag).commit();
