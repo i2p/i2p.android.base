@@ -372,7 +372,7 @@ public abstract class Util implements I2PConstants {
             File path = new File(dir, file);
             DataHelper.storeProps(props, path);
             Util.d("Saved " + props.size() + " properties in " + file);
-        } catch (IOException ioe) {
+        } catch (IOException | IllegalArgumentException ioe) {
         } catch (Resources.NotFoundException nfe) {
         } finally {
             if (in != null) try {
