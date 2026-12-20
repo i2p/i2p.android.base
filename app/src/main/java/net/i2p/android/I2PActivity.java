@@ -291,6 +291,14 @@ public class I2PActivity extends I2PActivityBase implements
     }
 
     public void onStartRouterClicked() {
+        // The foreground service may run even if router notifications are declined.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !getPreferences(MODE_PRIVATE).getBoolean("askedNotifications", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotifications", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1337);
+        }
         RouterService svc = _routerService;
         if (svc != null && _isBound) {
             setPref(PREF_AUTO_START, true);

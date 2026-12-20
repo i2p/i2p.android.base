@@ -34,7 +34,6 @@ import java.util.Properties;
  * @since 1.8.0
  */
 public class AndroidSAMSecureSession extends AppCompatActivity implements SAMSecureSessionInterface {
-    private static final String URI_I2P_ANDROID = "net.i2p.android";
     private final Context mCtx;
     private final RouterService _routerService;
     private final StatusBar _statusBar;
@@ -118,17 +117,16 @@ public class AndroidSAMSecureSession extends AppCompatActivity implements SAMSec
         Intent intent = new Intent("net.i2p.android.router.service.APPROVE_SAM", null, mCtx, I2PActivity.class );
         intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.setPackage(URI_I2P_ANDROID);
         Bundle bundle = new Bundle();
         bundle.putBoolean("approveSAMConnection", true);
         bundle.putString("ID", clientId);
         intent.putExtras(bundle);
         PendingIntent pendingIntent;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             pendingIntent = PendingIntent.getActivity(
                     mCtx, 7656,
                     intent,
-                    PendingIntent.FLAG_MUTABLE,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT,
                     bundle);
         } else {
             pendingIntent = PendingIntent.getActivity(
