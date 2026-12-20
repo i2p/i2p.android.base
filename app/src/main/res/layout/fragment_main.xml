@@ -41,12 +41,20 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <net.i2p.android.router.util.LongToggleButton
+                <Button
                     android:id="@+id/router_onoff_button"
                     android:layout_width="match_parent"
-                    android:layout_height="68dp"
-                    android:textOff="@string/button_router_off"
-                    android:textOn="@string/button_router_on" />
+                    android:layout_height="wrap_content"
+                    android:minHeight="56dp"
+                    android:text="@string/router_start" />
+
+                <TextView
+                    android:id="@+id/router_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:padding="8dp"
+                    android:accessibilityLiveRegion="polite" />
 
                 <LinearLayout
                     android:id="@+id/router_graceful_buttons"
@@ -68,16 +76,16 @@
                         <Button
                             android:id="@+id/button_shutdown_now"
                             android:layout_width="0dp"
-                            android:layout_height="68dp"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/button_shutdown_now" />
+                            android:text="@string/router_stop_now" />
 
                         <Button
                             android:id="@+id/button_cancel_graceful"
                             android:layout_width="0dp"
-                            android:layout_height="68dp"
+                            android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/button_cancel_graceful" />
+                            android:text="@string/router_cancel_stop" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
