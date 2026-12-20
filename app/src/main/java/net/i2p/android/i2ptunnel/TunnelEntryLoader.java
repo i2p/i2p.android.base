@@ -18,7 +18,7 @@ public class TunnelEntryLoader extends AsyncTaskLoader<List<TunnelEntry>> {
     private final boolean mClientTunnels;
     private List<TunnelEntry> mData;
     private final Handler mHandler;
-    private TunnelControllerMonitor mMonitor;
+    private final TunnelControllerMonitor mMonitor = new TunnelControllerMonitor();
 
     public TunnelEntryLoader(Context context, TunnelControllerGroup tcg, boolean clientTunnels) {
         super(context);
@@ -80,28 +80,15 @@ public class TunnelEntryLoader extends AsyncTaskLoader<List<TunnelEntry>> {
             deliverResult(mData);
         }
 
-        // Begin monitoring the underlying data source.
-        mMonitor = new TunnelControllerMonitor();
-        mHandler.postDelayed(mMonitor, 50);
-
-        if (takeContentChanged() || mData == null) {
-            // When the observer detects a change, it should call onContentChanged()
-            // on the Loader, which will cause the next call to takeContentChanged()
-            // to return true. If this is ever the case (or if the current data is
-            // null), we force a new load.
-            forceLoad();
-        }
+        // Refresh once on every start, including changes missed while stopped.
+        mHandler.removeCallbacks(mMonitor);
+        mMonitor.run();
     }
 
     @Override
     protected void onStopLoading() {
-        // The Loader is in a stopped state, so we should attempt to cancel the 
-        // current load (if there is one).
+        mHandler.removeCallbacks(mMonitor);
         cancelLoad();
-
-        // Note that we leave the observer as is. Loaders in a stopped state
-        // should still monitor the data source for changes so that the Loader
-        // will know to force a new load if it is ever started again.
     }
 
     @Override
@@ -113,12 +100,6 @@ public class TunnelEntryLoader extends AsyncTaskLoader<List<TunnelEntry>> {
         if (mData != null) {
             releaseResources(mData);
             mData = null;
-        }
-
-        // The Loader is being reset, so we should stop monitoring for changes.
-        if (mMonitor != null) {
-            mHandler.removeCallbacks(mMonitor);
-            mMonitor = null;
         }
     }
 
@@ -142,8 +123,11 @@ public class TunnelEntryLoader extends AsyncTaskLoader<List<TunnelEntry>> {
         public void run() {
             // There is no way (yet) to monitor for changes to the list of
             // TunnelControllers, so just force a refresh every 10 seconds.
-            onContentChanged();
+            if (!isStarted())
+                return;
+            // Schedule first so a synchronous stop during refresh cancels this too.
             mHandler.postDelayed(this, 10 * 1000);
+            onContentChanged();
         }
     }
 }
