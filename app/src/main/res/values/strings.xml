@@ -429,4 +429,5 @@
 
     <string name="unset">Unset</string>
     <string name="running_background">I2P is running in the background</string>
+    <string name="graph_unavailable">Unable to display this graph.</string>
 </resources>
