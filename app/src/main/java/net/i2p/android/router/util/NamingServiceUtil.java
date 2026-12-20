@@ -48,7 +48,7 @@ public class NamingServiceUtil {
                     return;
                 }
                 Destination destination;
-                if (dest.endsWith(".b32.i2p")) {
+                if (dest.toLowerCase(Locale.US).endsWith(".i2p")) {
                     destination = ctx.namingService().lookup(dest);
                 } else {
                     destination = new Destination();
