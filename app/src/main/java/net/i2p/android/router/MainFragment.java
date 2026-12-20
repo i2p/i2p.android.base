@@ -1,24 +1,16 @@
 package net.i2p.android.router;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
-import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Typeface;
-import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
-import android.os.PowerManager;
 import android.preference.PreferenceManager;
-import android.provider.Settings;
 //import android.support.v4.content.LocalBroadcastManager;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-//import android.support.v7.app.AlertDialog;
-import androidx.appcompat.app.AlertDialog;
-import android.util.AndroidRuntimeException;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -34,7 +26,6 @@ import android.widget.Toast;
 import android.widget.ToggleButton;
 
 import net.i2p.android.I2PActivityBase;
-import net.i2p.android.help.BrowserConfigActivity;
 import net.i2p.android.router.dialog.FirstStartDialog;
 import net.i2p.android.router.service.RouterService;
 import net.i2p.android.router.service.State;
@@ -76,8 +67,6 @@ public class MainFragment extends I2PFragmentBase {
     private LinearLayout vAdvStatus;
     private TextView vAdvStatusText;
 
-    private static final String PREF_CONFIGURE_BROWSER = "app.dialog.configureBrowser";
-    private static final String PREF_CONFIGURE_BATTERY = "app.dialog.configureBattery";
     private static final String PREF_FIRST_START = "app.router.firstStart";
     private static final String PREF_SHOW_STATS = "i2pandroid.main.showStats";
     protected static final String PROP_NEW_INSTALL = "i2p.newInstall";
@@ -214,7 +203,6 @@ public class MainFragment extends I2PFragmentBase {
             TextView tv = (TextView) getActivity().findViewById(R.id.console_advanced_status_text);
             tv.setText(_savedStatus);
         }
-        checkDialog();
         _handler.postDelayed(_updater, 100);
 
         LocalBroadcastManager lbm = LocalBroadcastManager.getInstance(getActivity());
@@ -583,128 +571,6 @@ public class MainFragment extends I2PFragmentBase {
             return getString(R.string.shared_clients);
         else
             return s;
-    }
-
-    private void checkDialog() {
-        final I2PActivityBase ab = (I2PActivityBase) getActivity();
-        String language = PreferenceManager.getDefaultSharedPreferences(ab).getString(
-                getString(R.string.PREF_LANGUAGE), null
-        );
-        if (language == null) {
-            AlertDialog.Builder b = new AlertDialog.Builder(getActivity());
-            // avoid ISE caused by fragment detachment ticket #2631
-            final String languages[] = getResources().getStringArray(R.array.languages);
-            b.setTitle(R.string.choose_language)
-                    .setItems(R.array.language_names, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int which) {
-                            // Save the language choice
-                            String language = languages[which];
-                            PreferenceManager.getDefaultSharedPreferences(getActivity())
-                                    .edit()
-                                    .putString(getString(R.string.PREF_LANGUAGE), language)
-                                    .apply();
-                            // Close the dialog
-                            dialog.dismiss();
-                            // Broadcast the change to RouterService just in case the router is running
-                            Intent intent = new Intent(RouterService.LOCAL_BROADCAST_LOCALE_CHANGED);
-                            LocalBroadcastManager.getInstance(getActivity()).sendBroadcast(intent);
-                            // Update the parent
-                            ab.notifyLocaleChanged();
-                            // Run checkDialog() again to show the next dialog
-                            // (if the change doesn't restart the Activity)
-                            checkDialog();
-                        }
-                    })
-                    .setCancelable(false)
-                    .show();
-        } else if (ab.getPref(PREF_CONFIGURE_BROWSER, true)) {
-            AlertDialog.Builder b = new AlertDialog.Builder(getActivity());
-            b.setTitle(R.string.configure_browser_title)
-                    .setMessage(R.string.configure_browser_for_i2p)
-                    .setCancelable(false)
-                    .setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int i) {
-                            dialog.dismiss();
-                            ab.setPref(PREF_CONFIGURE_BROWSER, false);
-                            Intent hi = new Intent(getActivity(), BrowserConfigActivity.class);
-                            startActivity(hi);
-                            checkDialog();
-                        }
-                    })
-                    .setNegativeButton(R.string.no, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int i) {
-                            dialog.dismiss();
-                            ab.setPref(PREF_CONFIGURE_BROWSER, false);
-                            checkDialog();
-                        }
-                    })
-                    .show();
-        } else if (ab.getPref(PREF_CONFIGURE_BATTERY, true)) {
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                // only for Marshmallow and newer versions
-                final Intent intent = new Intent();
-                final Context mContext = ab.getApplicationContext();
-                String packageName = mContext.getPackageName();
-                PowerManager pm = (PowerManager) mContext.getSystemService(Context.POWER_SERVICE);
-                if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                    AlertDialog.Builder b = new AlertDialog.Builder(getActivity());
-                    b.setTitle(R.string.configure_no_doze_title);
-                    b.setMessage(R.string.configure_no_doze);
-                    b.setCancelable(false);
-                    b.setPositiveButton(R.string.yes, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int i) {
-                            String packageName = mContext.getPackageName();
-                            ab.setPref(PREF_CONFIGURE_BATTERY, false);
-                            dialog.dismiss();
-                            // Simply do not re-attempt a battery optimization after the first time,
-                            // even if an error occurs. http://trac.i2p2.i2p/ticket/2783
-                            intent.setAction(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                            intent.setData(Uri.parse("package:" + packageName));
-                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                            try {
-                                mContext.startActivity(intent);
-                            } catch (ActivityNotFoundException activityNotFound) {
-                                ab.setPref(PREF_CONFIGURE_BATTERY, false);
-                            } catch (AndroidRuntimeException activityNotFound) {
-                                ab.setPref(PREF_CONFIGURE_BATTERY, false);
-                            }
-                        }
-                    });
-                    b.setNegativeButton(R.string.no, new DialogInterface.OnClickListener() {
-                        @Override
-                        public void onClick(DialogInterface dialog, int i) {
-                            dialog.cancel();
-                            ab.setPref(PREF_CONFIGURE_BATTERY, false);
-                        }
-                    });
-                    b.show();
-                }
-            } else {
-                ab.setPref(PREF_CONFIGURE_BATTERY, false);
-            }
-        }
-        /*VersionDialog dialog = new VersionDialog();
-        String oldVersion = ((I2PActivityBase) getActivity()).getPref(PREF_INSTALLED_VERSION, "??");
-        if(oldVersion.equals("??")) {
-            // TODO Don't show this dialog until it is reworked
-            Bundle args = new Bundle();
-            args.putInt(VersionDialog.DIALOG_TYPE, VersionDialog.DIALOG_NEW_INSTALL);
-            dialog.setArguments(args);
-            dialog.show(getActivity().getSupportFragmentManager(), "newinstall");
-        } else {
-            // TODO Don't show dialog on new version until we have something new to tell them
-            String currentVersion = Util.getOurVersion(getActivity());
-            if(!oldVersion.equals(currentVersion)) {
-                Bundle args = new Bundle();
-                args.putInt(VersionDialog.DIALOG_TYPE, VersionDialog.DIALOG_NEW_VERSION);
-                dialog.setArguments(args);
-                dialog.show(getActivity().getSupportFragmentManager(), "newversion");
-            }
-        }*/
     }
 
     private void checkFirstStart() {

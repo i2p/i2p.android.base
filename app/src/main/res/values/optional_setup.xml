@@ -1,0 +1,10 @@
+<resources>
+    <string name="setup_optional">Optional setup</string>
+    <string name="setup_browser">Browser setup</string>
+    <string name="setup_browser_hint">Learn how to open .i2p sites in a browser.</string>
+    <string name="setup_notifications">Notifications</string>
+    <string name="setup_notifications_hint">Manage I2P alerts in Android settings.</string>
+    <string name="setup_battery">Battery optimization</string>
+    <string name="setup_battery_hint">If Android stops I2P in the background, find I2P in the battery optimization list.</string>
+    <string name="setup_unavailable">Open Android settings and select Apps, then I2P.</string>
+</resources>

@@ -24,4 +24,12 @@
         android:icon="@drawable/ic_settings_white_36dp"
         android:key="preference_category_advanced"
         android:title="@string/settings_label_advanced" />
+    <PreferenceCategory android:title="@string/setup_optional">
+        <Preference android:key="setup_browser" android:title="@string/setup_browser"
+            android:summary="@string/setup_browser_hint" />
+        <Preference android:key="setup_notifications" android:title="@string/setup_notifications"
+            android:summary="@string/setup_notifications_hint" />
+        <Preference android:key="setup_battery" android:title="@string/setup_battery"
+            android:summary="@string/setup_battery_hint" />
+    </PreferenceCategory>
 </PreferenceScreen>
