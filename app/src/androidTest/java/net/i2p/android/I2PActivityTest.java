@@ -89,6 +89,8 @@ public class I2PActivityTest {
 
     @Test
     public void testMainTabs() {
+        // The router normally unlocks the pager after startup. Keep UI tests offline.
+        scenario.onActivity(activity -> activity.mViewPager.setPagingEnabled(true));
         onView(withId(R.id.router_onoff_button)).check(matches(isDisplayed()));
 
         // Press "Tunnels" tab
@@ -111,6 +113,8 @@ public class I2PActivityTest {
 
     @Test
     public void testMainSwipe() {
+        // The router normally unlocks the pager after startup. Keep UI tests offline.
+        scenario.onActivity(activity -> activity.mViewPager.setPagingEnabled(true));
         onView(withId(R.id.router_onoff_button)).check(matches(isDisplayed()));
 
         onView(allOf(withId(R.id.pager), withParent(hasSibling(withId(R.id.main_toolbar))))).perform(swipeLeft());
@@ -152,7 +156,15 @@ public class I2PActivityTest {
         closeSoftKeyboard();
         pressBack();
 
-        // Open graphs page
+        // Back can dismiss the IME while the subscriptions editor still owns focus.
+        try {
+            onView(withId(R.id.subscriptions_content)).check(matches(isDisplayed()));
+            pressBack();
+        } catch (androidx.test.espresso.NoMatchingViewException alreadyClosed) {
+            // No IME was showing and the activity already closed.
+        }
+
+        // Open advanced settings
         onView(withText(R.string.settings_label_advanced)).perform(click());
         onView(withText(R.string.settings_label_transports)).check(matches(isDisplayed()));
         pressBack();
