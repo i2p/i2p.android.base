@@ -39,7 +39,7 @@ dependencies {
 }
 
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:1.1.5'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
 apply from: "${project.rootDir}/gradle/maven-push.gradle"
