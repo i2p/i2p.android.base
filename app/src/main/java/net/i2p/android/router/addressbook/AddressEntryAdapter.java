@@ -17,6 +17,11 @@ import java.util.List;
 public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements
         AlphanumericHeaderAdapter.SortedAdapter {
     private Context mCtx;
+    private boolean filtered;
+
+    public void setFiltered(boolean filtered) {
+        this.filtered = filtered;
+    }
     private AddressbookFragment.OnAddressSelectedListener mListener;
     private List<AddressEntry> mAddresses;
 
@@ -105,7 +110,7 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
 
             case R.layout.listitem_empty:
                 ((TextView) holder.itemView).setText(
-                        mCtx.getString(R.string.addressbook_is_empty));
+                        mCtx.getString(filtered ? R.string.addressbook_no_matches : R.string.addressbook_is_empty));
                 break;
 
             case R.layout.listitem_address:

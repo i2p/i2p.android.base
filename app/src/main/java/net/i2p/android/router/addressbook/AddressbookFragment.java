@@ -252,9 +252,12 @@ public class AddressbookFragment extends Fragment implements
     }
 
     public void filterAddresses(String query) {
-        mCurFilter = !TextUtils.isEmpty(query) ? query : null;
-        if (Util.getRouterContext() != null && mAdapter != null) {
-            mRecyclerView.setLoading(true);
+        String filter = TextUtils.isEmpty(query) ? null : query;
+        if (TextUtils.equals(mCurFilter, filter))
+            return;
+        mCurFilter = filter;
+        if (Util.getRouterContext() != null && getView() != null && mAdapter != null) {
+            // Keep the current rows visible while the replacement loader runs.
             getLoaderManager().restartLoader(PRIVATE_BOOK.equals(mBook) ?
                     PRIVATE_LOADER_ID : ROUTER_LOADER_ID, null, this);
         }
@@ -270,6 +273,7 @@ public class AddressbookFragment extends Fragment implements
                                List<AddressEntry> data) {
         if (loader.getId() == (PRIVATE_BOOK.equals(mBook) ?
                 PRIVATE_LOADER_ID : ROUTER_LOADER_ID)) {
+            mAdapter.setFiltered(mCurFilter != null);
             mAdapter.setAddresses(data);
         }
     }

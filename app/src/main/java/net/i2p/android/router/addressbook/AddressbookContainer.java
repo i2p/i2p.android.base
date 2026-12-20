@@ -49,6 +49,9 @@ public class AddressbookContainer extends Fragment
     public static final int ADD_WIZARD_REQUEST = 1;
     public static final String ADD_WIZARD_DATA = "add_wizard_data";
     private MagicIndicator mPageIndicator;
+    private final android.os.Handler search = new android.os.Handler(android.os.Looper.getMainLooper());
+    private String query = "";
+    private final Runnable applyQuery = () -> filterAddresses(query);
 
     /**
      * Whether or not the container is in two-pane mode, i.e. running on a tablet
@@ -92,6 +95,12 @@ public class AddressbookContainer extends Fragment
             // Then set up MagicIndicator
             mPageIndicator = v.findViewById(R.id.magic_indicator);
             setupMagicIndicator();
+            mViewPager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
+                @Override
+                public void onPageSelected(int position) {
+                    applyNow();
+                }
+            });
         }
 
         if (savedInstanceState != null) {
@@ -254,19 +263,40 @@ public class AddressbookContainer extends Fragment
     // SearchView.OnQueryTextListener
 
     public boolean onQueryTextChange(String newText) {
-        filterAddresses(newText);
+        query = newText;
+        search.removeCallbacks(applyQuery);
+        if (query.isEmpty())
+            applyNow();
+        else
+            search.postDelayed(applyQuery, 250);
         return true;
     }
 
-    public boolean onQueryTextSubmit(String query) {
-        filterAddresses(query);
+    public boolean onQueryTextSubmit(String text) {
+        query = text;
+        applyNow();
         return true;
+    }
+
+    private void applyNow() {
+        search.removeCallbacks(applyQuery);
+        filterAddresses(query);
+    }
+
+    @Override
+    public void onDestroyView() {
+        search.removeCallbacks(applyQuery);
+        mViewPager = null;
+        super.onDestroyView();
     }
 
     private void filterAddresses(String query) {
-        if (mRouterFrag != null)
+        if (getView() == null)
+            return;
+        int page = mViewPager == null ? -1 : mViewPager.getCurrentItem();
+        if (mRouterFrag != null && (mTwoPane || page == FRAGMENT_ID_ROUTER))
             mRouterFrag.filterAddresses(query);
-        if (mPrivateFrag != null)
+        if (mPrivateFrag != null && (mTwoPane || page == FRAGMENT_ID_PRIVATE))
             mPrivateFrag.filterAddresses(query);
     }
 
