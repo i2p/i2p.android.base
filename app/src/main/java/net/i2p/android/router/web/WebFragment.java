@@ -65,6 +65,16 @@ public class WebFragment extends I2PFragmentBase {
                     loadResource(wv, id);
             }
         }
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (!navigateBack()) {
+                            setEnabled(false);
+                            requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
         return v;
     }
 
@@ -92,7 +102,7 @@ public class WebFragment extends I2PFragmentBase {
         }
     }
 
-    public boolean onBackPressed() {
+    private boolean navigateBack() {
         WebView wv = (WebView) getActivity().findViewById(R.id.browser_webview);
         _wvClient.cancelAll();
         wv.stopLoading();

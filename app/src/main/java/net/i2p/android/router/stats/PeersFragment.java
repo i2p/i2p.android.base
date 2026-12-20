@@ -79,18 +79,11 @@ public class PeersFragment extends I2PFragmentBase {
         }
     }
 
-    public boolean onBackPressed() {
-        WebView wv = (WebView) getActivity().findViewById(R.id.peers_webview);
-        _wvClient.cancelAll();
-        wv.stopLoading();
-
-        // We do not want to go back, or keep history... There is no need to.
-        // What we DO want to do is exit!
-        //if (wv.canGoBack()) {
-        //    wv.goBack();
-        //    return true;
-        //}
-        return false;
+    @Override
+    public void onDestroyView() {
+        if (_wvClient != null)
+            _wvClient.cancelAll();
+        super.onDestroyView();
     }
 
     @Override

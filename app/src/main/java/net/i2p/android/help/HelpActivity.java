@@ -63,7 +63,11 @@ public class HelpActivity extends AppCompatActivity implements
         }
 
         mCategory = getIntent().getIntExtra(CATEGORY, -1);
-        if (mCategory >= 0) {
+        getSupportFragmentManager().addOnBackStackChangedListener(() -> {
+            if (getSupportFragmentManager().getBackStackEntryCount() == 0)
+                mCategory = -1;
+        });
+        if (savedInstanceState == null && mCategory >= 0) {
             showCategory(mCategory);
         }
     }
@@ -85,7 +89,7 @@ public class HelpActivity extends AppCompatActivity implements
         switch (item.getItemId()) {
             case android.R.id.home:
                 if (mCategory >= 0) {
-                    onBackPressed();
+                    getOnBackPressedDispatcher().onBackPressed();
                 } else {
                     Intent upIntent = NavUtils.getParentActivityIntent(this);
                     if (NavUtils.shouldUpRecreateTask(this, upIntent)) {
@@ -119,13 +123,6 @@ public class HelpActivity extends AppCompatActivity implements
             default:
                 return super.onOptionsItemSelected(item);
         }
-    }
-
-    @Override
-    public void onBackPressed() {
-        super.onBackPressed();
-        if (mCategory >= 0)
-            mCategory = -1;
     }
 
     // HelpListFragment.OnEntrySelectedListener
