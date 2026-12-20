@@ -59,6 +59,21 @@ public class I2PActivityTest {
     }
 
     @Test
+    public void aboutPreservesBothProjectSchemes() {
+        scenario.onActivity(activity -> {
+            net.i2p.android.router.dialog.AboutDialog about =
+                    new net.i2p.android.router.dialog.AboutDialog();
+            about.showNow(activity.getSupportFragmentManager(), "about");
+            android.widget.TextView project = about.requireDialog().findViewById(R.id.url_project);
+            android.text.style.URLSpan[] links = project.getUrls();
+            assertEquals(2, links.length);
+            assertEquals("https://geti2p.net", links[0].getURL());
+            assertEquals("http://i2p-projekt.i2p", links[1].getURL());
+            about.dismissNow();
+        });
+    }
+
+    @Test
     public void graphSurvivesRecreation() {
         scenario.onActivity(activity -> {
             RateGraphFragment fragment = RateGraphFragment.newInstance("bw.sendRate", 60000);
