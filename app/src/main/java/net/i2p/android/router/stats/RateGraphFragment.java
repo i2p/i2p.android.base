@@ -8,6 +8,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import com.google.android.material.snackbar.Snackbar;
 import com.androidplot.xy.BarFormatter;
 import com.androidplot.xy.BarRenderer;
 import com.androidplot.xy.BoundaryMode;
@@ -46,6 +47,8 @@ public class RateGraphFragment extends I2PFragmentBase {
 
     private Handler _handler;
     private SetupTask _setupTask;
+    private Snackbar graphMessage;
+    private int retries;
     private SummaryListener _listener;
     private XYPlot _ratePlot;
     private MyPlotUpdater _plotUpdater;
@@ -80,18 +83,47 @@ public class RateGraphFragment extends I2PFragmentBase {
     @Override
     public void onStart() {
         super.onStart();
+        retries = 0;
         _handler.removeCallbacks(_setupTask);
         _handler.postDelayed(_setupTask, 100);
     }
 
     @Override
     public void onStop() {
+        dismissMessage();
         super.onStop();
         if (_listener != null && _plotUpdater != null) {
             Util.d("Removing plot updater from listener");
             _listener.removeObserver(_plotUpdater);
         }
         _handler.removeCallbacks(_setupTask);
+    }
+
+    private void dismissMessage() {
+        if (graphMessage != null) {
+            graphMessage.dismiss();
+            graphMessage = null;
+        }
+    }
+
+    private void waitForData() {
+        if (retries++ < 5) {
+            if (retries == 2) {
+                graphMessage = Snackbar.make(_ratePlot, R.string.graph_loading, Snackbar.LENGTH_INDEFINITE);
+                graphMessage.show();
+            }
+            _handler.postDelayed(_setupTask, 1000);
+            return;
+        }
+        dismissMessage();
+        graphMessage = Snackbar.make(_ratePlot, R.string.graphs_not_ready, Snackbar.LENGTH_INDEFINITE)
+                .setAction(R.string.graph_retry, view -> {
+                    if (graphMessage == null || _ratePlot == null) return;
+                    dismissMessage();
+                    retries = 0;
+                    _handler.post(_setupTask);
+                });
+        graphMessage.show();
     }
 
     private class SetupTask implements Runnable {
@@ -103,17 +135,13 @@ public class RateGraphFragment extends I2PFragmentBase {
                 _k = 1024;
 
             Util.d("Setting up " + rateName + "." + period);
-            if (StatSummarizer.instance() == null) {
-                Util.d("StatSummarizer is null, delaying setup");
-                _handler.postDelayed(this, 1000);
-                return;
-            }
-            _listener = StatSummarizer.instance().getListener(rateName, period);
+            StatSummarizer summarizer = StatSummarizer.instance();
+            _listener = summarizer == null ? null : summarizer.getListener(rateName, period);
             if (_listener == null) {
-                Util.d("Listener is null, delaying setup");
-                _handler.postDelayed(this, 1000);
+                waitForData();
                 return;
             }
+            dismissMessage();
 
             XYSeries rateSeries = _listener.getSeries();
 

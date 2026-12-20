@@ -56,12 +56,8 @@ public class RateGraphActivity extends I2PActivityBase {
         } else if (StatSummarizer.instance() == null) {
             AlertDialog.Builder builder = new AlertDialog.Builder(this);
             builder.setMessage(R.string.graphs_not_ready)
-                    .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
-                        public void onClick(DialogInterface dialog, int which) {
-                            dialog.dismiss();
-                            finish();
-                        }
-                    })
+                    .setPositiveButton(R.string.graph_retry, (dialog, which) -> recreate())
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> finish())
                     .setCancelable(false);
             builder.show();
         } else {
