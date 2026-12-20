@@ -58,6 +58,7 @@ public class MainFragment extends I2PFragmentBase {
 
     private Handler _handler;
     private Runnable _updater;
+    private boolean consoleVisible;
     private Runnable _oneShotUpdate;
     private String _savedStatus;
 
@@ -215,7 +216,7 @@ public class MainFragment extends I2PFragmentBase {
             tv.setText(_savedStatus);
         }
         checkDialog();
-        _handler.postDelayed(_updater, 100);
+        consoleVisible = getParentFragment() == null || getParentFragment().getUserVisibleHint();
 
         LocalBroadcastManager lbm = LocalBroadcastManager.getInstance(getActivity());
 
@@ -234,17 +235,15 @@ public class MainFragment extends I2PFragmentBase {
             State state = intent.getParcelableExtra(RouterService.LOCAL_BROADCAST_EXTRA_STATE);
             if (lastRouterState == null || lastRouterState != state) {
                 updateState(state);
-                // If we have stopped, clear the status info immediately
-                if (Util.isStopped(state)) {
-                    updateOneShot();
-                }
                 lastRouterState = state;
+                updateOneShot();
             }
         }
     };
 
     @Override
     public void onStop() {
+        consoleVisible = false;
         super.onStop();
         _handler.removeCallbacks(_updater);
         _handler.removeCallbacks(_oneShotUpdate);
@@ -255,7 +254,7 @@ public class MainFragment extends I2PFragmentBase {
     @Override
     public void onResume() {
         super.onResume();
-        updateOneShot();
+        setConsoleVisible(consoleVisible);
     }
 
     @Override
@@ -267,8 +266,20 @@ public class MainFragment extends I2PFragmentBase {
         super.onSaveInstanceState(outState);
     }
 
+    void setConsoleVisible(boolean visible) {
+        consoleVisible = visible;
+        _handler.removeCallbacks(_updater);
+        _handler.removeCallbacks(_oneShotUpdate);
+        if (visible && getView() != null && isResumed()) {
+            updateOneShot();
+            _handler.postDelayed(_updater, 1000);
+        }
+    }
+
     private void updateOneShot() {
-        _handler.postDelayed(_oneShotUpdate, 10);
+        _handler.removeCallbacks(_oneShotUpdate);
+        if (consoleVisible)
+            _handler.postDelayed(_oneShotUpdate, 10);
     }
 
     private class OneShotUpdate implements Runnable {
@@ -355,6 +366,11 @@ public class MainFragment extends I2PFragmentBase {
         } // Ignore unknown states.
     }
 
+    private static void setChangedText(TextView view, String text) {
+        if (!android.text.TextUtils.equals(view.getText(), text))
+            view.setText(text);
+    }
+
     private void updateStatus() {
         RouterContext ctx = getRouterContext();
 
@@ -382,14 +398,14 @@ public class MainFragment extends I2PFragmentBase {
                 default:
                     vNetStatusLevel.setVisibility(View.GONE);
             }
-            vNetStatusText.setText(getString(R.string.settings_label_network) + ": " + netStatus.status);
+            setChangedText(vNetStatusText, getString(R.string.settings_label_network) + ": " + netStatus.status);
 
             String uptime = DataHelper.formatDuration(ctx.router().getUptime());
             int active = ctx.commSystem().countActivePeers();
             int known = Math.max(ctx.netDb().getKnownRouters() - 1, 0);
-            vUptime.setText(uptime);
-            vActive.setText(Integer.toString(active));
-            vKnown.setText(Integer.toString(known));
+            setChangedText(vUptime, uptime);
+            setChangedText(vActive, Integer.toString(active));
+            setChangedText(vKnown, Integer.toString(known));
 
             // Load running tunnels
             loadDestinations(ctx);
@@ -425,7 +441,7 @@ public class MainFragment extends I2PFragmentBase {
                         '\n' + getString(R.string.stats_delay) + ": " + msgDelay;
 
                 _savedStatus = status + participate + details;
-                vAdvStatusText.setText(_savedStatus);
+                setChangedText(vAdvStatusText, _savedStatus);
                 vAdvStatus.setVisibility(View.VISIBLE);
             } else {
                 vAdvStatus.setVisibility(View.GONE);
@@ -440,9 +456,9 @@ public class MainFragment extends I2PFragmentBase {
             double inData = ctx.bandwidthLimiter().getTotalAllocatedInboundBytes();
             double outData = ctx.bandwidthLimiter().getTotalAllocatedOutboundBytes();
 
-            ((TextView) getActivity().findViewById(R.id.console_download_stats)).setText(
+            setChangedText(getActivity().findViewById(R.id.console_download_stats),
                     Util.formatSpeed(inBw) + "Bps / " + Util.formatSize(inData) + "B");
-            ((TextView) getActivity().findViewById(R.id.console_upload_stats)).setText(
+            setChangedText(getActivity().findViewById(R.id.console_upload_stats),
                     Util.formatSpeed(outBw) + "Bps / " + Util.formatSize(outData) + "B");
 
             getActivity().findViewById(R.id.console_usage_stats).setVisibility(View.VISIBLE);
@@ -475,63 +491,53 @@ public class MainFragment extends I2PFragmentBase {
      * @param ctx The RouterContext
      */
     private void loadDestinations(RouterContext ctx) {
-        vTunnels.removeAllViews();
-
-        List<Destination> clients = null;
-        if (ctx.clientManager() != null)
-            clients = new ArrayList<Destination>(ctx.clientManager().listClients());
-
-        if (clients != null && !clients.isEmpty()) {
-            Collections.sort(clients, new AlphaComparator(ctx));
-            for (Destination client : clients) {
-                String name = getName(ctx, client);
-                Hash h = client.calculateHash();
-                TableRow dest = new TableRow(getActivity());
-                dest.setPadding(16, 4, 0, 4);
-
-                // Client or server
+        List<Destination> clients = ctx.clientManager() == null ? Collections.emptyList() :
+                new ArrayList<>(ctx.clientManager().listClients());
+        if (clients.isEmpty()) {
+            if (vTunnels.getChildCount() == 1 &&
+                    ((TableRow) vTunnels.getChildAt(0)).getChildCount() == 1)
+                return;
+            vTunnels.removeAllViews();
+            TableRow empty = new TableRow(getActivity());
+            TextView label = new TextView(getActivity());
+            label.setText(R.string.no_tunnels_running);
+            empty.addView(label);
+            vTunnels.addView(empty);
+            return;
+        }
+        Collections.sort(clients, new AlphaComparator(ctx));
+        if (vTunnels.getChildCount() > 0 &&
+                ((TableRow) vTunnels.getChildAt(0)).getChildCount() == 1)
+            vTunnels.removeAllViews();
+        for (int i = 0; i < clients.size(); i++) {
+            Destination client = clients.get(i);
+            Hash h = client.calculateHash();
+            TableRow row = (TableRow) vTunnels.getChildAt(i);
+            if (row == null) {
+                row = new TableRow(getActivity());
+                row.setPadding(16, 4, 0, 4);
                 TextView type = new TextView(getActivity());
                 type.setTextColor(getResources().getColor(android.R.color.primary_text_light));
                 type.setTypeface(Typeface.DEFAULT_BOLD);
                 type.setGravity(Gravity.CENTER);
-                if (ctx.clientManager().shouldPublishLeaseSet(h))
-                    type.setText(R.string.char_server_tunnel);
-                else
-                    type.setText(R.string.char_client_tunnel);
-                dest.addView(type);
-
-                // Name
-                TextView destName = new TextView(getActivity());
-                destName.setPadding(16, 0, 0, 0);
-                destName.setGravity(Gravity.CENTER_VERTICAL);
-                destName.setText(name);
-                dest.addView(destName);
-
-                // Status
-                LeaseSet ls = ctx.netDb().lookupLeaseSetLocally(h);
-                if (ls != null && ctx.tunnelManager().getOutboundClientTunnelCount(h) > 0) {
-                    long timeToExpire = ls.getEarliestLeaseDate() - ctx.clock().now();
-                    if (timeToExpire < 0) {
-                        // red or yellow light
-                        type.setBackgroundResource(R.drawable.tunnel_yellow);
-                    } else {
-                        // green light
-                        type.setBackgroundResource(R.drawable.tunnel_green);
-                    }
-                } else {
-                    // yellow light
-                    type.setBackgroundResource(R.drawable.tunnel_yellow);
-                }
-
-                vTunnels.addView(dest);
+                row.addView(type);
+                TextView name = new TextView(getActivity());
+                name.setPadding(16, 0, 0, 0);
+                name.setGravity(Gravity.CENTER_VERTICAL);
+                row.addView(name);
+                vTunnels.addView(row);
             }
-        } else {
-            TableRow empty = new TableRow(getActivity());
-            TextView emptyText = new TextView(getActivity());
-            emptyText.setText(R.string.no_tunnels_running);
-            empty.addView(emptyText);
-            vTunnels.addView(empty);
+            TextView type = (TextView) row.getChildAt(0);
+            setChangedText(type, getString(ctx.clientManager().shouldPublishLeaseSet(h) ?
+                    R.string.char_server_tunnel : R.string.char_client_tunnel));
+            setChangedText((TextView) row.getChildAt(1), getName(ctx, client));
+            LeaseSet ls = ctx.netDb().lookupLeaseSetLocally(h);
+            boolean ready = ls != null && ctx.tunnelManager().getOutboundClientTunnelCount(h) > 0
+                    && ls.getEarliestLeaseDate() >= ctx.clock().now();
+            type.setBackgroundResource(ready ? R.drawable.tunnel_green : R.drawable.tunnel_yellow);
         }
+        if (vTunnels.getChildCount() > clients.size())
+            vTunnels.removeViews(clients.size(), vTunnels.getChildCount() - clients.size());
     }
 
     private static final String SHARED_CLIENTS = "shared clients";
