@@ -28,8 +28,7 @@ public class AdvancedTunnelPreferenceFragment extends BaseTunnelPreferenceFragme
     }
 
     @Override
-    protected void loadPreferences() {
-        String type = TunnelUtil.getController(mGroup, mTunnelId).getType();
+    protected void loadPreferences(String type) {
         new TunnelPreferences(type).runLogic();
     }
 

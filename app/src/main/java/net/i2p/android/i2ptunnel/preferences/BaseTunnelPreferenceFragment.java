@@ -44,23 +44,27 @@ public abstract class BaseTunnelPreferenceFragment extends CustomPreferenceFragm
             Toast.makeText(getActivity().getApplicationContext(),
                     error, Toast.LENGTH_LONG).show();
             getActivity().finish();
-        } else if (getArguments().containsKey(ARG_TUNNEL_ID)) {
-            mTunnelId = getArguments().getInt(ARG_TUNNEL_ID, 0);
+        } else {
+            mTunnelId = getArguments() == null ? -1 : getArguments().getInt(ARG_TUNNEL_ID, -1);
             try {
+                if (mTunnelId < 0)
+                    throw new IllegalArgumentException("Missing tunnel ID");
                 TunnelUtil.writeTunnelToPreferences(getActivity(), mGroup, mTunnelId);
             } catch (IllegalArgumentException e) {
-                // Tunnel doesn't exist, or the tunnel config file could not be read
-                Util.e("Could not load tunnel details", e);
-                Toast.makeText(getActivity().getApplicationContext(),
-                        R.string.i2ptunnel_no_tunnel_details, Toast.LENGTH_LONG).show();
-                getActivity().finish();
+                mGroup = null;
+                Toast.makeText(requireContext(), R.string.i2ptunnel_no_tunnel_details, Toast.LENGTH_LONG).show();
+                requireActivity().finish();
+                return;
             }
             // https://stackoverflow.com/questions/17880437/which-settings-file-does-preferencefragment-read-write
             getPreferenceManager().setSharedPreferencesName(TunnelUtil.getPreferencesFilename(mTunnelId));
             try {
-                loadPreferences();
+                net.i2p.i2ptunnel.TunnelController controller = TunnelUtil.getController(mGroup, mTunnelId);
+                if (controller == null)
+                    throw new IllegalArgumentException(getString(R.string.i2ptunnel_no_tunnel_details));
+                loadPreferences(controller.getType());
             } catch (IllegalArgumentException iae) {
-                // mGroup couldn't load its config file
+                mGroup = null;
                 Toast.makeText(getActivity().getApplicationContext(),
                         iae.toString(), Toast.LENGTH_LONG).show();
                 getActivity().finish();
@@ -87,7 +91,7 @@ public abstract class BaseTunnelPreferenceFragment extends CustomPreferenceFragm
     }
 
     private void saveTunnel() {
-        if (mGroup != null) {
+        if (TunnelUtil.getController(mGroup, mTunnelId) != null) {
             TunnelConfig cfg = TunnelUtil.createConfigFromPreferences(getActivity(), mGroup, mTunnelId);
             SaveTunnelTask task = new SaveTunnelTask(mGroup, mTunnelId, cfg);
             try {
@@ -107,7 +111,7 @@ public abstract class BaseTunnelPreferenceFragment extends CustomPreferenceFragm
         }
     }
 
-    protected abstract void loadPreferences();
+    protected abstract void loadPreferences(String type);
 
     /**
      * http://stackoverflow.com/a/20806812
