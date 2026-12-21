@@ -1,6 +1,12 @@
 package net.i2p.android.router;
 
 import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import android.widget.Toast;
+
+import net.i2p.android.help.BrowserConfigActivity;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 //import android.support.v4.app.Fragment;
@@ -99,6 +105,21 @@ public class SettingsActivity extends AppCompatActivity implements
             migrateOldSettings();
 
             addPreferencesFromResource(R.xml.settings);
+            findPreference("setup_browser").setIntent(new Intent(requireContext(), BrowserConfigActivity.class));
+            findPreference("setup_notifications").setOnPreferenceClickListener(pref -> {
+                if (Build.VERSION.SDK_INT >= 26)
+                    openSettings(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, requireContext().getPackageName()));
+                else
+                    openSettings(appDetails());
+                return true;
+            });
+            Preference battery = findPreference("setup_battery");
+            battery.setVisible(Build.VERSION.SDK_INT >= 23);
+            battery.setOnPreferenceClickListener(pref -> {
+                openSettings(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                return true;
+            });
 
             this.findPreference(PREFERENCE_CATEGORY_NETWORK)
                     .setOnPreferenceClickListener(new CategoryClickListener(PREFERENCE_CATEGORY_NETWORK));
@@ -112,6 +133,23 @@ public class SettingsActivity extends AppCompatActivity implements
                     .setOnPreferenceClickListener(new CategoryClickListener(PREFERENCE_CATEGORY_APPEARANCE));
             this.findPreference(PREFERENCE_CATEGORY_ADVANCED)
                     .setOnPreferenceClickListener(new CategoryClickListener(PREFERENCE_CATEGORY_ADVANCED));
+        }
+
+        private Intent appDetails() {
+            return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + requireContext().getPackageName()));
+        }
+
+        private void openSettings(Intent intent) {
+            try {
+                startActivity(intent);
+            } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                try {
+                    startActivity(appDetails());
+                } catch (android.content.ActivityNotFoundException | SecurityException missing) {
+                    Toast.makeText(requireContext(), R.string.setup_unavailable, Toast.LENGTH_LONG).show();
+                }
+            }
         }
 
         private void migrateOldSettings() {
