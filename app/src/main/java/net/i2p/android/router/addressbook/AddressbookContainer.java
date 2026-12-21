@@ -129,6 +129,15 @@ public class AddressbookContainer extends Fragment
         return v;
     }
 
+    @Override
+    public void onViewStateRestored(Bundle state) {
+        super.onViewStateRestored(state);
+        // Restoring page zero does not necessarily trigger onPageSelected.
+        // Wait until the pager has attached its retained child views.
+        search.removeCallbacks(applyQuery);
+        search.post(applyQuery);
+    }
+
     public class AddressbookPagerAdapter extends FragmentPagerAdapter {
         private static final int NUM_ITEMS = 2;
 
