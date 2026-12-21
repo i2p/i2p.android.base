@@ -15,10 +15,14 @@ import android.widget.TextView;
 import net.i2p.android.router.R;
 import net.i2p.android.util.AlphanumericHeaderAdapter;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> implements
         AlphanumericHeaderAdapter.SortedAdapter {
+    // Stable for the adapter lifetime, including while a search hides a row.
+    private final Map<String, Long> hostIds = new HashMap<>();
     private Context mCtx;
     private AddressbookFragment.OnAddressSelectedListener mListener;
     // Include the placeholder in the diff so transitions to/from one row
@@ -67,10 +71,14 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
     }
 
     public void setAddresses(List<AddressEntry> addresses) {
+        setAddresses(addresses, null);
+    }
+
+    void setAddresses(List<AddressEntry> addresses, Runnable committed) {
         if (addresses == null || addresses.isEmpty())
-            rows.submitList(Collections.singletonList(addresses == null ? STOPPED : EMPTY));
+            rows.submitList(Collections.singletonList(addresses == null ? STOPPED : EMPTY), committed);
         else
-            rows.submitList(addresses);
+            rows.submitList(addresses, committed);
     }
 
     public AddressEntry getAddress(int position) {
@@ -156,12 +164,13 @@ public class AddressEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewH
         AddressEntry entry = rows.getCurrentList().get(position);
         if (entry == STOPPED) return -2;
         if (entry == EMPTY) return -3;
-        // Use the same identity as the diff even when a destination changes.
         String host = entry.getHostName();
-        long id = 17;
-        for (int i = 0; i < host.length(); i++)
-            id = 31 * id + host.charAt(i);
-        return id & Long.MAX_VALUE;
+        Long id = hostIds.get(host);
+        if (id == null) {
+            id = (long) hostIds.size();
+            hostIds.put(host, id);
+        }
+        return id;
     }
 
     // Return the size of the dataset (invoked by the layout manager)
