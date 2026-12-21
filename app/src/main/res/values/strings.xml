@@ -232,6 +232,9 @@
 
     <string name="label_router">Public addresses</string>
     <string name="label_private">Private addresses</string>
+    <string name="subscriptions_read_failed">Could not load subscriptions. Reopen this screen to try again.</string>
+    <string name="subscriptions_saved">Subscriptions saved</string>
+    <string name="subscriptions_write_failed">Could not save subscriptions. Your edits are still here.</string>
     <string name="addressbook_is_empty">Addressbook is empty</string>
     <string name="addressbook_search_header">%s found</string>
 
