@@ -245,6 +245,7 @@ public class TunnelListFragment extends Fragment implements
         if (loader.getId() == (mClientTunnels ?
                 CLIENT_LOADER_ID : SERVER_LOADER_ID)) {
             mAdapter.setTunnels(data);
+            mRecyclerView.setLoading(false);
         }
     }
 
