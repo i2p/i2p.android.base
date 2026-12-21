@@ -140,8 +140,11 @@ public class AddressbookFragment extends Fragment implements
         mRecyclerView.addItemDecoration(decoration);
 
         // Initialize the adapter in case the RouterService has not been created
-        if (Util.getRouterContext() == null)
-            mAdapter.setAddresses(null);
+        if (Util.getRouterContext() == null) {
+            // The initial stopped placeholder is already in the adapter.
+            // No diff is dispatched for identical data.
+            mRecyclerView.setLoading(false);
+        }
     }
 
     @Override
@@ -270,17 +273,23 @@ public class AddressbookFragment extends Fragment implements
                                List<AddressEntry> data) {
         if (loader.getId() == (PRIVATE_BOOK.equals(mBook) ?
                 PRIVATE_LOADER_ID : ROUTER_LOADER_ID)) {
-            mAdapter.setAddresses(data);
+            submitAddresses(data);
         }
     }
 
     public void onLoaderReset(Loader<List<AddressEntry>> loader) {
         if (loader.getId() == (PRIVATE_BOOK.equals(mBook) ?
                 PRIVATE_LOADER_ID : ROUTER_LOADER_ID)) {
-            if (Util.getRouterContext() == null)
-                mAdapter.setAddresses(null);
-            else
-                mAdapter.setAddresses(new ArrayList<AddressEntry>());
+            submitAddresses(Util.getRouterContext() == null ? null : new ArrayList<AddressEntry>());
         }
+    }
+
+    private void submitAddresses(List<AddressEntry> data) {
+        LoadingRecyclerView list = mRecyclerView;
+        // Superseded diffs skip this callback. Identical results still commit.
+        mAdapter.setAddresses(data, () -> {
+            if (list == mRecyclerView && getView() != null)
+                list.setLoading(false);
+        });
     }
 }
