@@ -139,7 +139,13 @@ public abstract class I2PActivityBase extends AppCompatActivity {
         Intent intent = new Intent();
         intent.setClassName(this, "net.i2p.android.router.service.RouterService");
         Util.d(this + " calling startService");
-        ComponentName name = startService(intent);
+        ComponentName name;
+        try {
+            name = android.os.Build.VERSION.SDK_INT >= 26 ? startForegroundService(intent) : startService(intent);
+        } catch (IllegalStateException | SecurityException denied) {
+            Util.e("Router start denied", denied);
+            return false;
+        }
         if (name == null)
             Util.d(this + " XXXXXXXXXXXXXXXXXXXX got null from startService!");
         Util.d(this + " got from startService: " + name);

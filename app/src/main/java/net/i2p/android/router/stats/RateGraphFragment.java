@@ -37,7 +37,12 @@ public class RateGraphFragment extends I2PFragmentBase {
     private class MyPlotUpdater implements Observer {
         public void update(Observable o, Object arg) {
             Util.d("Redrawing plot");
-            updatePlot();
+            _handler.post(this::redraw);
+        }
+
+        private void redraw() {
+            if (_plotUpdater == this && _ratePlot != null)
+                updatePlot();
         }
     }
 
@@ -70,18 +75,34 @@ public class RateGraphFragment extends I2PFragmentBase {
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState) {
-        View v = inflater.inflate(R.layout.fragment_graph, container, false);
+        try {
+            // Avoid AndroidPlot's reflective XML configurator in minified builds.
+            XYPlot plot = new XYPlot(inflater.getContext(), "");
+            float dp = getResources().getDisplayMetrics().density;
+            plot.getGraph().setMargins(20 * dp, 11 * dp, 10 * dp, 20 * dp);
+            _ratePlot = plot;
+            return plot;
+        } catch (RuntimeException e) {
+            Util.e("Could not create graph", e);
+            android.widget.TextView message = new android.widget.TextView(inflater.getContext());
+            message.setGravity(android.view.Gravity.CENTER);
+            message.setText(R.string.graph_unavailable);
+            return message;
+        }
+    }
 
-        _ratePlot = (XYPlot) v.findViewById(R.id.rate_stat_plot);
-
-        return v;
+    @Override
+    public void onDestroyView() {
+        _ratePlot = null;
+        super.onDestroyView();
     }
 
     @Override
     public void onStart() {
         super.onStart();
         _handler.removeCallbacks(_setupTask);
-        _handler.postDelayed(_setupTask, 100);
+        if (_ratePlot != null)
+            _handler.postDelayed(_setupTask, 100);
     }
 
     @Override
@@ -90,6 +111,8 @@ public class RateGraphFragment extends I2PFragmentBase {
         if (_listener != null && _plotUpdater != null) {
             Util.d("Removing plot updater from listener");
             _listener.removeObserver(_plotUpdater);
+            _plotUpdater = null;
+            _ratePlot.clear();
         }
         _handler.removeCallbacks(_setupTask);
     }

@@ -32,7 +32,7 @@ public class OnBootReceiver extends BroadcastReceiver implements I2PConstants {
                 } else {
                     context.startService(routerService);
                 }
-            } catch (IllegalStateException ex) {
+            } catch (IllegalStateException | SecurityException ex) {
                 Util.e("Error: ", ex);
             }
         }

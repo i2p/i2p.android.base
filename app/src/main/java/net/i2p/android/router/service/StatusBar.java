@@ -73,11 +73,11 @@ class StatusBar {
         Intent intent = new Intent(mCtx, I2PActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pi = null;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
             pi = PendingIntent.getActivity(mCtx,
                     0,
                     intent,
-                    PendingIntent.FLAG_MUTABLE);
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         } else {
             pi = PendingIntent.getActivity(mCtx,
                     0,
@@ -100,25 +100,6 @@ class StatusBar {
             .setStyle(null)
             .setTicker(title);
         update(title);
-    }
-
-    public void replaceIntent(int icon, String text, PendingIntent pi) {
-        mNotifyBuilder.setContentIntent(pi);
-        mNotifyBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
-        mNotifyBuilder.setAutoCancel(true);
-        mNotifyBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
-        mNotifyBuilder.setSmallIcon(icon).setContentText(text);
-        update(null, text);
-    }
-
-    public void replaceIntent(int icon, int textResource, PendingIntent pi) {
-        String text = mCtx.getString(textResource);
-        mNotifyBuilder.setContentIntent(pi);
-        mNotifyBuilder.setPriority(NotificationCompat.PRIORITY_MAX);
-        mNotifyBuilder.setAutoCancel(true);
-        mNotifyBuilder.setStyle(new NotificationCompat.BigTextStyle().bigText(text));
-        mNotifyBuilder.setSmallIcon(icon).setContentText(text);
-        update(null, text);
     }
 
     public void update(String title) {

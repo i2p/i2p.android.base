@@ -31,14 +31,14 @@ android {
 }
 
 dependencies {
-    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:1.1.5'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
 }
 
 dependencies {
     implementation "net.i2p:i2p:$I2P_VERSION"
     implementation "net.i2p.client:streaming:$I2P_VERSION"
     testImplementation 'junit:junit:4.12'
-    testImplementation 'org.mockito:mockito-core:2.11.0'
+    testImplementation 'org.mockito:mockito-core:4.11.0'
 }
 
 apply from: "${project.rootDir}/gradle/maven-push.gradle"

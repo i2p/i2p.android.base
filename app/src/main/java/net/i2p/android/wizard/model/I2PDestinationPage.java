@@ -31,7 +31,7 @@ public class I2PDestinationPage extends SingleTextFieldPage {
 
     @Override
     public boolean isValid() {
-        String data = mData.getString(SIMPLE_DATA_KEY).split(":")[0];
+        String data = mData.getString(SIMPLE_DATA_KEY, "").split(":", 2)[0];
         if (data.toLowerCase(Locale.US).endsWith(".b32.i2p")) { /* B32 */
             if (data.length() == BASE32_HASH_LENGTH){
                 mFeedback = "";

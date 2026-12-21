@@ -316,7 +316,7 @@ class InitActivities {
             props.setProperty(PROP_INSTALLED_VERSION, _ourVersion);
             try {
                 DataHelper.storeProps(props, ctx.getFileStreamPath(CONFIG_FILE));
-            } catch (IOException ioe) {
+            } catch (IOException | IllegalArgumentException ioe) {
                 Util.d("Failed to write " + CONFIG_FILE);
             }
         }

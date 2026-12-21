@@ -10,7 +10,7 @@ import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertSame;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyZeroInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 public class DomainServerSocketTest {
@@ -100,25 +100,25 @@ public class DomainServerSocketTest {
     @Test
     public void testSetPerformancePreferences() throws Exception {
         domainServerSocket.setPerformancePreferences(0, 0, 0);
-        verifyZeroInteractions(mockServerSocket);
+        verifyNoMoreInteractions(mockServerSocket);
     }
 
     @Test
     public void testSetReceiveBufferSize() throws Exception {
         domainServerSocket.setReceiveBufferSize(0);
-        verifyZeroInteractions(mockServerSocket);
+        verifyNoMoreInteractions(mockServerSocket);
     }
 
     @Test
     public void testSetReuseAddress() throws Exception {
         domainServerSocket.setReuseAddress(true);
-        verifyZeroInteractions(mockServerSocket);
+        verifyNoMoreInteractions(mockServerSocket);
     }
 
     @Test
     public void testSetSoTimeout() throws Exception {
         domainServerSocket.setSoTimeout(0);
-        verifyZeroInteractions(mockServerSocket);
+        verifyNoMoreInteractions(mockServerSocket);
     }
 
     @Test

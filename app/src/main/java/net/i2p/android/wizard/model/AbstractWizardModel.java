@@ -66,11 +66,13 @@ public abstract class AbstractWizardModel implements ModelCallbacks {
     }
 
     public void load(Bundle savedValues) {
+        if (savedValues == null)
+            return;
         for (String key : savedValues.keySet()) {
-            // Expanded the code to hunt NPE - Ticket #2389
-            Page tmp = mRootPageList.findByKey(key);
-            Bundle tmpBundle = savedValues.getBundle(key);
-            tmp.resetData(tmpBundle);
+            Page page = mRootPageList.findByKey(key);
+            Bundle values = savedValues.getBundle(key);
+            if (page != null && values != null)
+                page.resetData(values);
         }
     }
 

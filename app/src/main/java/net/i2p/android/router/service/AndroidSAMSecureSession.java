@@ -1,176 +1,131 @@
 package net.i2p.android.router.service;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Bundle;
-import android.os.Handler;
+import android.os.Build;
 import android.os.Looper;
-import java.util.concurrent.CountDownLatch;
-import androidx.activity.EdgeToEdge;
-import androidx.appcompat.app.AppCompatActivity;
+
+import androidx.core.app.NotificationCompat;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
 
 import net.i2p.android.I2PActivity;
-import net.i2p.android.I2PActivityBase;
 import net.i2p.android.router.R;
-import net.i2p.android.router.util.Notifications;
-import net.i2p.android.router.util.Util;
-import net.i2p.router.Router;
-import net.i2p.router.RouterContext;
-import net.i2p.sam.*;
-import net.i2p.sam.SAMException;
+import net.i2p.sam.SAMSecureSessionInterface;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.ArrayDeque;
 import java.util.Properties;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
+/** The SAM handshake runs on a worker. Only an in-app decision grants access. */
+public final class AndroidSAMSecureSession implements SAMSecureSessionInterface {
+    private static final String CHANNEL = "sam_requests";
+    private static final int NOTIFICATION = 7656;
+    private static final MutableLiveData<Request> current = new MutableLiveData<>();
+    private static final ArrayDeque<Request> pending = new ArrayDeque<>();
+    private final Context app;
+    private boolean closed;
 
-/**
- * Implements SAMSecureSessionInterface on Android platforms using a Toast
- * as the interactive channel.
- *
- * @since 1.8.0
- */
-public class AndroidSAMSecureSession extends AppCompatActivity implements SAMSecureSessionInterface {
-    private static final String URI_I2P_ANDROID = "net.i2p.android";
-    private final Context mCtx;
-    private final RouterService _routerService;
-    private final StatusBar _statusBar;
-    static private Map<String, Integer> results = new HashMap<>();
-
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        EdgeToEdge.enable(this);
-        super.onCreate(savedInstanceState);
+    public AndroidSAMSecureSession(Context context) {
+        app = context.getApplicationContext();
     }
 
-    public static void affirmResult(String clientId) {
-        Util.d("Affirmed result for: " + clientId);
-        results.put(clientId, 1);
+    public static LiveData<Request> requests() {
+        return current;
     }
 
-    private AndroidSAMSecureSession(Context ctx, RouterService rCtx, StatusBar statusBar) {
-        mCtx = ctx;
-        _routerService = rCtx;
-        _statusBar = statusBar;
-    }
+    public static final class Request {
+        private final CountDownLatch answered = new CountDownLatch(1);
+        private final AndroidSAMSecureSession owner;
+        public final String name;
+        private boolean approved;
 
-    public static AndroidSAMSecureSession create(Context ctx, RouterService rCtx, StatusBar statusBar) {
-        if (Looper.getMainLooper().getThread() == Thread.currentThread()) {
-            // We're on the main thread, create directly
-            return new AndroidSAMSecureSession(ctx, rCtx, statusBar);
-        } else {
-            // We're not on the main thread, post to main thread
-            final AndroidSAMSecureSession[] result = new AndroidSAMSecureSession[1];
-            final CountDownLatch latch = new CountDownLatch(1);
-            
-            new Handler(Looper.getMainLooper()).post(() -> {
-                result[0] = new AndroidSAMSecureSession(ctx, rCtx, statusBar);
-                latch.countDown();
-            });
+        private Request(AndroidSAMSecureSession owner, String name) {
+            this.owner = owner;
+            this.name = name;
+        }
 
-            try {
-                latch.await();
-                return result[0];
-            } catch (InterruptedException e) {
-                throw new RuntimeException("Failed to create AndroidSAMSecureSession", e);
+        public void answer(boolean allow) {
+            synchronized (pending) {
+                if (pending.peek() == this && answered.getCount() != 0) {
+                    approved = allow;
+                    answered.countDown();
+                }
             }
         }
-    }
-
-    private void waitForResult(String clientId) {
-        for (int i=0;i<60;i++) {
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException e) {
-                Util.e("SAMSecureSession Error", e);
-            }
-            Integer result = results.get(clientId);
-            if (result == null)
-                continue;
-            if (result != -1)
-                break;
-            Util.d("Waiting on user to approve SAM connection for: "+clientId);
-        }
-    }
-
-    private boolean isResult(String clientId) {
-        waitForResult(clientId);
-        final Integer finResult = results.get(clientId);
-        if (finResult == null)
-            return false;
-        _routerService.updateStatus();
-        if (finResult == 0) {
-            Util.w("SAM connection cancelled by user request");
-            return false;
-        }
-        if (finResult == 1) {
-            Util.w("SAM connection allowed by user action");
-            return true;
-        }
-        Util.w("SAM connection denied by timeout.");
-        return false;
-    }
-
-    private boolean checkResult(String clientId) {
-        Intent intent = new Intent("net.i2p.android.router.service.APPROVE_SAM", null, mCtx, I2PActivity.class );
-        intent.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        intent.setPackage(URI_I2P_ANDROID);
-        Bundle bundle = new Bundle();
-        bundle.putBoolean("approveSAMConnection", true);
-        bundle.putString("ID", clientId);
-        intent.putExtras(bundle);
-        PendingIntent pendingIntent;
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            pendingIntent = PendingIntent.getActivity(
-                    mCtx, 7656,
-                    intent,
-                    PendingIntent.FLAG_MUTABLE,
-                    bundle);
-        } else {
-            pendingIntent = PendingIntent.getActivity(
-                    mCtx, 7656,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT,
-                    bundle);
-        }
-        String dlgText = mCtx.getString(R.string.settings_confirm_sam) + "\n";//""</br>";
-        dlgText += mCtx.getString(R.string.settings_confirm_sam_id) + clientId + "\n";//""</br>";
-        dlgText += mCtx.getString(R.string.settings_confirm_allow_sam) + "\n";//""</br>";
-        dlgText += mCtx.getString(R.string.settings_confirm_deny_sam) + "\n";//""</br>";
-
-
-        _statusBar.replaceIntent(StatusBar.ICON_ACTIVE, dlgText, pendingIntent);
-        return isResult(clientId);
     }
 
     @Override
-    public boolean approveOrDenySecureSession(Properties i2cpProps, Properties props) throws SAMException {
-        String ID = props.getProperty("USER");
-        if (ID == null)
-            ID = i2cpProps.getProperty("inbound.nickname");
-        if (ID == null)
-            ID = i2cpProps.getProperty("outbound.nickname");
-        if (ID == null)
-            ID = props.getProperty("ID");
-        if (ID == null) {
-            MessageDigest messageDigest = null;
-            try {
-                messageDigest = MessageDigest.getInstance("SHA-256");
-            } catch (NoSuchAlgorithmException e) {
-                ID = "No_ID_Present";
-            }
-            if (messageDigest != null) {
-                String combinedProps = i2cpProps.toString() + props.toString();
-                messageDigest.update(combinedProps.getBytes());
-                ID = messageDigest.digest().toString();
-            }else{
-                ID = "No_ID_Present";
+    public boolean approveOrDenySecureSession(Properties i2cp, Properties props) {
+        if (Looper.myLooper() == Looper.getMainLooper())
+            return false;
+        String name = props.getProperty("USER", i2cp.getProperty("inbound.nickname",
+                i2cp.getProperty("outbound.nickname", props.getProperty("ID", ""))));
+        // The client supplies this label. Never use it to match or reuse authorizations.
+        name = name.substring(0, Math.min(80, name.length())).replaceAll("[\\p{Cc}\\p{Cf}]", " ");
+        Request request = new Request(this, name);
+        synchronized (pending) {
+            if (closed || pending.size() >= 8)
+                return false;
+            pending.add(request);
+            if (pending.peek() == request)
+                publish();
+        }
+        try {
+            return request.answered.await(60, TimeUnit.SECONDS) && request.approved;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return false;
+        } finally {
+            synchronized (pending) {
+                boolean active = pending.peek() == request;
+                pending.remove(request);
+                if (active)
+                    publish();
             }
         }
-        return checkResult(ID);
+    }
+
+    void shutdown() {
+        synchronized (pending) {
+            closed = true;
+            for (Request request : pending) {
+                if (request.owner == this)
+                    request.answered.countDown();
+            }
+        }
+    }
+
+    private void publish() {
+        current.postValue(pending.peek());
+        NotificationManager manager = (NotificationManager) app.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (pending.isEmpty()) {
+            manager.cancel(NOTIFICATION);
+            return;
+        }
+        if (!androidx.core.app.NotificationManagerCompat.from(app).areNotificationsEnabled())
+            return;
+        String title = app.getString(R.string.sam_request);
+        if (Build.VERSION.SDK_INT >= 26)
+            manager.createNotificationChannel(new NotificationChannel(CHANNEL, title,
+                    NotificationManager.IMPORTANCE_DEFAULT));
+        Intent open = new Intent(app, I2PActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        int flags = Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0;
+        NotificationCompat.Builder notification = new NotificationCompat.Builder(app, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_router_active)
+                .setContentTitle(title)
+                .setContentText(app.getString(R.string.settings_confirm_sam))
+                .setContentIntent(PendingIntent.getActivity(app, NOTIFICATION, open, flags))
+                .setAutoCancel(true);
+        try {
+            manager.notify(NOTIFICATION, notification.build());
+        } catch (SecurityException denied) {
+            // Permission may change during delivery. The in-app prompt remains available.
+        }
     }
 }

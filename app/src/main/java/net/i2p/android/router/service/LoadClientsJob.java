@@ -7,10 +7,8 @@ import android.content.Context;
 import net.i2p.addressbook.DaemonThread;
 
 import android.content.Intent;
-import android.os.Looper;
 import android.preference.PreferenceManager;
 import net.i2p.android.apps.NewsFetcher;
-import net.i2p.android.router.service.AndroidSAMSecureSession;
 import net.i2p.android.router.util.Notifications;
 import net.i2p.android.router.util.Util;
 import net.i2p.i2ptunnel.TunnelControllerGroup;
@@ -20,7 +18,6 @@ import net.i2p.router.Router;
 import net.i2p.router.RouterContext;
 import net.i2p.util.I2PAppThread;
 import net.i2p.sam.SAMBridge;
-import net.i2p.sam.SAMSecureSessionInterface;
 
 import java.io.File;
 import java.io.IOException;
@@ -49,41 +46,22 @@ import java.util.Properties;
 class LoadClientsJob extends JobImpl {
 
     private final Context mCtx;
-    private final RouterService _routerService;
     private final Notifications _notif;
     private DaemonThread _addressbook;
     public SAMBridge SAM_BRIDGE;
-    private final StatusBar _statusBar;
     // private BOB _bob;
 
     /** this is the delay to load (and start) the clients. */
     private static final long LOAD_DELAY = 60 * 1000;
 
-    public LoadClientsJob(Context ctx, RouterContext rCtx, Notifications notif, StatusBar status) {
-        super(rCtx);
-        mCtx = ctx;
-        _routerService = null;
-        _notif = notif;
-        getTiming().setStartAfter(getContext().clock().now() + LOAD_DELAY);
-        _statusBar = status;
-    }
-
-    public LoadClientsJob(Context ctx, RouterContext rCtx, RouterService rSvc, Notifications notif, StatusBar status) {
-        super(rCtx);
-        mCtx = ctx;
-        _routerService = rSvc;
-        _notif = notif;
-        getTiming().setStartAfter(getContext().clock().now() + LOAD_DELAY);
-        _statusBar = status;
-    }
+    private final AndroidSAMSecureSession approvals;
 
     public LoadClientsJob(Context ctx, RouterContext rCtx, Notifications notif) {
         super(rCtx);
         mCtx = ctx;
-        _routerService = null;
+        approvals = new AndroidSAMSecureSession(ctx);
         _notif = notif;
         getTiming().setStartAfter(getContext().clock().now() + LOAD_DELAY);
-        _statusBar = null;
     }
 
     public String getName() {
@@ -179,17 +157,13 @@ class LoadClientsJob extends JobImpl {
             Util.d("Starting SAM");
             try {
                 Util.i("Starting the SAM API");
-                Looper.prepare();
-                //AndroidSAMSecureSession _androidSecureSession = new AndroidSAMSecureSession(mCtx, _routerService, _statusBar);
-                AndroidSAMSecureSession _androidSecureSession = AndroidSAMSecureSession.create(mCtx, _routerService, _statusBar);
-                SAMSecureSessionInterface _secureSession = _androidSecureSession;
                 SAM_BRIDGE = new SAMBridge("127.0.0.1",
                  7656,
                  false,
                  SAM_PROPERTIES(),
                  "sam.keys",
                  new File("sam_config"),
-                 _secureSession);
+                 approvals);
                 SAM_BRIDGE.run();
             } catch (IOException e) {
                 Util.e(e.toString());
@@ -212,6 +186,7 @@ class LoadClientsJob extends JobImpl {
             // NewsFetcher registers its own hook
             // if (_bob != null)
             // _bob.shutdown(null);
+            approvals.shutdown();
             if (SAM_BRIDGE != null)
                 SAM_BRIDGE.shutdown(null);
             if (_addressbook != null)

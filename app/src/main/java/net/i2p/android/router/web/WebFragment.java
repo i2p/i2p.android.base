@@ -40,7 +40,16 @@ public class WebFragment extends I2PFragmentBase {
     public View onCreateView(LayoutInflater inflater, ViewGroup container,
                              Bundle savedInstanceState)
     {
-        View v = inflater.inflate(R.layout.web, container, false);
+        View v;
+        try {
+            v = inflater.inflate(R.layout.web, container, false);
+        } catch (android.view.InflateException e) {
+            android.util.Log.w("WebFragment", "WebView unavailable", e);
+            setHasOptionsMenu(false);
+            TextView message = new TextView(inflater.getContext());
+            message.setText(R.string.web_unavailable);
+            return message;
+        }
         TextView tv = (TextView) v.findViewById(R.id.browser_status);
         tv.setText(WARNING);
         WebView wv = (WebView) v.findViewById(R.id.browser_webview);
@@ -65,6 +74,16 @@ public class WebFragment extends I2PFragmentBase {
                     loadResource(wv, id);
             }
         }
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(),
+                new androidx.activity.OnBackPressedCallback(true) {
+                    @Override
+                    public void handleOnBackPressed() {
+                        if (!navigateBack()) {
+                            setEnabled(false);
+                            requireActivity().getOnBackPressedDispatcher().onBackPressed();
+                        }
+                    }
+                });
         return v;
     }
 
@@ -92,7 +111,7 @@ public class WebFragment extends I2PFragmentBase {
         }
     }
 
-    public boolean onBackPressed() {
+    private boolean navigateBack() {
         WebView wv = (WebView) getActivity().findViewById(R.id.browser_webview);
         _wvClient.cancelAll();
         wv.stopLoading();
@@ -113,6 +132,8 @@ public class WebFragment extends I2PFragmentBase {
     @Override
     public boolean onOptionsItemSelected(MenuItem item) {
         WebView wv = (WebView) getActivity().findViewById(R.id.browser_webview);
+        if (wv == null || _wvClient == null)
+            return false;
         switch (item.getItemId()) {
         case R.id.menu_reload:
             _wvClient.cancelAll();

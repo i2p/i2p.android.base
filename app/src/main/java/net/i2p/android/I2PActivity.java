@@ -31,7 +31,6 @@ import net.i2p.android.router.util.Util;
 import net.i2p.android.util.MemoryFragmentPagerAdapter;
 import androidx.viewpager.widget.CustomViewPager;
 import net.i2p.android.widget.SlidingTabLayout;
-import net.i2p.router.RouterContext;
 
 import java.io.File;
 
@@ -51,8 +50,6 @@ public class I2PActivity extends I2PActivityBase implements
     SlidingTabLayout mSlidingTabLayout;
 
     private boolean mAutoStartFromIntent = false;
-    private boolean _keep = true;
-    private boolean _startPressed = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -78,8 +75,35 @@ public class I2PActivity extends I2PActivityBase implements
         });
         // Give the SlidingTabLayout the ViewPager
         mSlidingTabLayout.setViewPager(mViewPager);
+        AndroidSAMSecureSession.requests().observe(this, this::showSamRequest);
+    }
 
-        _keep = true;
+    private androidx.appcompat.app.AlertDialog samDialog;
+
+    private void showSamRequest(AndroidSAMSecureSession.Request request) {
+        if (samDialog != null) {
+            samDialog.dismiss();
+            samDialog = null;
+        }
+        if (request == null || isFinishing())
+            return;
+        String message = getString(R.string.sam_review);
+        if (!request.name.isEmpty())
+            message += "\n\n" + getString(R.string.settings_confirm_sam_id) + " " + request.name;
+        samDialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.sam_request)
+                .setMessage(message)
+                .setPositiveButton(R.string.sam_allow_once, (dialog, which) -> request.answer(true))
+                .setNegativeButton(R.string.sam_deny, (dialog, which) -> request.answer(false))
+                .setOnCancelListener(dialog -> request.answer(false))
+                .show();
+    }
+
+    @Override
+    public void onDestroy() {
+        if (samDialog != null)
+            samDialog.dismiss();
+        super.onDestroy();
     }
 
     public static class ViewPagerAdapter extends MemoryFragmentPagerAdapter {
@@ -166,12 +190,6 @@ public class I2PActivity extends I2PActivityBase implements
                     mViewPager.setCurrentItem(0, false);
                 autoStart();
                 break;
-            case "net.i2p.android.router.service.APPROVE_SAM":
-                Util.w("Affirmed SAM Connection");
-                String ID = extra.getString("ID");
-                Util.d("SAM ID was: " + ID);
-                AndroidSAMSecureSession.affirmResult(ID);
-                break;
             case Intent.ACTION_PICK:
                 mViewPager.setFixedPage(2, R.string.select_an_address);
                 break;
@@ -208,8 +226,6 @@ public class I2PActivity extends I2PActivityBase implements
         public void onReceive(Context context, Intent intent) {
             State state = intent.getParcelableExtra(RouterService.LOCAL_BROADCAST_EXTRA_STATE);
 
-            if (_startPressed && Util.getRouterContext() != null)
-                _startPressed = false;
 
             // Update menus, FAMs etc.
             supportInvalidateOptionsMenu();
@@ -267,45 +283,11 @@ public class I2PActivity extends I2PActivityBase implements
         }
     }
 
-    public void onBackPressed() {
-        super.onBackPressed();
-
-        RouterContext ctx = Util.getRouterContext();
-        // RouterService svc = _routerService; Which is better to use?!
-        _keep = Connectivity.isConnected(this) && (ctx != null || _startPressed);
-        Util.d("*********************************************************");
-        Util.d("Back pressed, Keep? " + _keep);
-        Util.d("*********************************************************");
-    }
-
     @Override
     public void onStop() {
         super.onStop();
 
         LocalBroadcastManager.getInstance(this).unregisterReceiver(onStateChange);
-    }
-
-    @Override
-    public void onDestroy() {
-        super.onDestroy();
-        if (!_keep) {
-            Thread t = new Thread(new KillMe());
-            t.start();
-        }
-    }
-
-    private class KillMe implements Runnable {
-
-        public void run() {
-            Util.d("*********************************************************");
-            Util.d("KillMe started!");
-            Util.d("*********************************************************");
-            try {
-                Thread.sleep(500); // is 500ms long enough?
-            } catch (InterruptedException ex) {
-            }
-            System.exit(0);
-        }
     }
 
     private boolean canStart() {
@@ -331,7 +313,14 @@ public class I2PActivity extends I2PActivityBase implements
     }
 
     public void onStartRouterClicked() {
-        _startPressed = true;
+        // The foreground service may run even if router notifications are declined.
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                        android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                !getPreferences(MODE_PRIVATE).getBoolean("askedNotifications", false)) {
+            getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotifications", true).apply();
+            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1337);
+        }
         RouterService svc = _routerService;
         if (svc != null && _isBound) {
             setPref(PREF_AUTO_START, true);

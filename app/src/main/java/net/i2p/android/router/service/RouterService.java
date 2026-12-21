@@ -150,16 +150,30 @@ public class RouterService extends Service {
             Util.d(this + " RESTARTING");
         }
         synchronized(_stateLock) {
-            if(_state != State.INIT) //return START_STICKY;
-            {
+            // A new foreground start has its own deadline, even if the service
+            // survived a network stop. Preserve the status of an existing router.
+            try {
+                if (_state == State.INIT || _statusBar.getNote() == null)
+                    _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
+                else if (_state == State.WAITING)
+                    _statusBar.replace(StatusBar.ICON_WAITING_NETWORK, R.string.notification_status_waiting);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
+                    startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+                else
+                    startForeground(1337, _statusBar.getNote());
+            } catch (IllegalStateException | SecurityException denied) {
+                Util.e("Router foreground start denied", denied);
+                _statusBar.remove();
+                stopSelf();
                 return START_NOT_STICKY;
             }
+            if (_state != State.INIT)
+                return START_NOT_STICKY;
+
             _receiver = new I2PReceiver(this);
             if(Connectivity.isConnected(this)) {
                 if(restart) {
                     _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_restarting);
-                } else {
-                    _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
                 }
                 setState(State.STARTING);
                 _starterThread = new Thread(new Starter());
@@ -172,24 +186,6 @@ public class RouterService extends Service {
         }
         _handler.removeCallbacks(_updater);
         _handler.postDelayed(_updater, 50);
-
-        // We need to *not* check if we're restarting on Android greater than Oreo due to
-        // changes in how notifications work and the use of NotificationChannels.
-        if(!restart) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-            } else {
-                startForeground(1337, _statusBar.getNote());
-            }
-        } else {
-            if (Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForeground(1337, _statusBar.getNote());
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-            }
-        }
-
 
         //return START_STICKY;
         return START_NOT_STICKY;
@@ -246,7 +242,7 @@ public class RouterService extends Service {
                     throw new IllegalStateException("Router has no context?");
                 }
                 _context.router().setKillVMOnEnd(false);
-                Job loadJob = new LoadClientsJob(RouterService.this, _context, RouterService.this, _notif, _statusBar);
+                Job loadJob = new LoadClientsJob(RouterService.this, _context, _notif);
                 _context.jobQueue().addJob(loadJob);
                 _context.addShutdownTask(new ShutdownHook());
                 _context.addFinalShutdownTask(new FinalShutdownHook());

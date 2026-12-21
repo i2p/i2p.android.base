@@ -31,13 +31,13 @@ public class AboutDialog extends DialogFragment {
         tv.setText(currentVersion);
 
         tv = (TextView) view.findViewById(R.id.url_project);
-        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, "http://");
+        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, null);
         tv = (TextView) view.findViewById(R.id.url_android_bugs);
-        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, "http://");
+        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, null);
         tv = (TextView) view.findViewById(R.id.url_android_volunteer);
-        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, "http://");
+        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, null);
         tv = (TextView) view.findViewById(R.id.url_gitlab);
-        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, "http://");
+        Linkify.addLinks(tv, I2Patterns.I2P_WEB_URL, null);
 
         AlertDialog.Builder b = new AlertDialog.Builder(getActivity());
         b.setTitle(R.string.menu_about)
