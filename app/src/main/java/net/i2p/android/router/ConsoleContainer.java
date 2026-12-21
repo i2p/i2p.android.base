@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.preference.PreferenceManager;
 //import android.support.v4.app.Fragment;
 import androidx.fragment.app.Fragment;
+import androidx.activity.OnBackPressedCallback;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -44,13 +45,22 @@ public class ConsoleContainer extends Fragment {
         }
 
         mConsoleMenu = (FloatingActionsMenu) v.findViewById(R.id.console_action_menu);
+        OnBackPressedCallback closeMenu = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                mConsoleMenu.collapse();
+            }
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), closeMenu);
         // update visibility based on router state
         mConsoleMenu.setOnFloatingActionsMenuUpdateListener(new OnFloatingActionsMenuUpdateListener() {
             public void onMenuExpanded() {
+                closeMenu.setEnabled(true);
                 // this is called after the animation starts, sadly
                 setMenuVisibility();
             }
             public void onMenuCollapsed() {
+                closeMenu.setEnabled(false);
                 // call it here too so the expand animation isn't glitchy as often
                 setMenuVisibility();
             }
@@ -92,7 +102,15 @@ public class ConsoleContainer extends Fragment {
         });
         setMenuVisibility();
 
+        mConsoleMenu.post(() -> closeMenu.setEnabled(mConsoleMenu.isExpanded()));
         return v;
+    }
+
+    @Override
+    public void setMenuVisibility(boolean visible) {
+        super.setMenuVisibility(visible);
+        if (!visible && mConsoleMenu != null && mConsoleMenu.isExpanded())
+            mConsoleMenu.collapse();
     }
 
     @Override

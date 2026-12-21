@@ -269,6 +269,9 @@ public class I2PActivity extends I2PActivityBase implements
 
     public void onBackPressed() {
         super.onBackPressed();
+        // A fragment can consume Back without closing this activity.
+        if (!isFinishing())
+            return;
 
         RouterContext ctx = Util.getRouterContext();
         // RouterService svc = _routerService; Which is better to use?!
