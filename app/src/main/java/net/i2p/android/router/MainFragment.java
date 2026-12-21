@@ -308,10 +308,12 @@ public class MainFragment extends I2PFragmentBase {
         boolean isOn = mCallback.shouldBeOn();
         boolean isGraceful = mCallback.isGracefulShutdownInProgress();
         boolean offline = !Connectivity.isConnected(requireContext());
-        boolean starting = lastRouterState == State.STARTING;
-        boolean stopping = lastRouterState != null && Util.isStopping(lastRouterState);
+        // A stopped activity can miss the final service broadcast.
+        // A live action always takes precedence over a cached transition.
+        boolean starting = !showOnOff && lastRouterState == State.STARTING;
+        boolean stopping = !showOnOff && lastRouterState != null && Util.isStopping(lastRouterState);
         mOnOffButton.setVisibility(isGraceful ? View.GONE : View.VISIBLE);
-        mOnOffButton.setEnabled(showOnOff && !starting && !stopping);
+        mOnOffButton.setEnabled(showOnOff);
         int label = starting ? R.string.notification_status_starting :
                 stopping ? R.string.notification_status_stopping :
                 isOn ? R.string.router_stop : R.string.router_start;
@@ -319,7 +321,7 @@ public class MainFragment extends I2PFragmentBase {
             mOnOffButton.setText(label);
         int hint = offline ? R.string.router_offline_hint :
                 starting ? R.string.router_start_hint :
-                lastRouterState == State.RUNNING ? R.string.router_peer_hint :
+                isOn && lastRouterState == State.RUNNING ? R.string.router_tunnel_hint :
                 !isOn && !stopping ? R.string.router_tabs_hint : 0;
         routerHint.setVisibility(hint != 0 && !isGraceful ? View.VISIBLE : View.GONE);
         if (hint != 0 && !getString(hint).contentEquals(routerHint.getText()))

@@ -7,6 +7,6 @@
     <string name="router_confirm_now">Stop immediately? This interrupts active tunnels.</string>
     <string name="router_tabs_hint">Start I2P to use Tunnels and Addresses.</string>
     <string name="router_start_hint">Preparing the router. Connecting to peers may take a few minutes.</string>
-    <string name="router_peer_hint">Router started. Waiting for active peers.</string>
+    <string name="router_tunnel_hint">Router started. Waiting for client tunnels.</string>
     <string name="router_offline_hint">Connect to Wi-Fi or mobile data to use I2P, Tunnels and Addresses.</string>
 </resources>
