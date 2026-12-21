@@ -31,7 +31,6 @@ import android.widget.TableLayout;
 import android.widget.TableRow;
 import android.widget.TextView;
 import android.widget.Toast;
-import android.widget.ToggleButton;
 
 import net.i2p.android.I2PActivityBase;
 import net.i2p.android.help.BrowserConfigActivity;
@@ -39,7 +38,6 @@ import net.i2p.android.router.dialog.FirstStartDialog;
 import net.i2p.android.router.service.RouterService;
 import net.i2p.android.router.service.State;
 import net.i2p.android.router.util.Connectivity;
-import net.i2p.android.router.util.LongToggleButton;
 import net.i2p.android.router.util.Util;
 import net.i2p.data.DataHelper;
 import net.i2p.data.Destination;
@@ -62,7 +60,8 @@ public class MainFragment extends I2PFragmentBase {
     private String _savedStatus;
 
     private ImageView mConsoleLights;
-    private LongToggleButton mOnOffButton;
+    private Button mOnOffButton;
+    private TextView routerHint;
     private LinearLayout vGracefulButtons;
     private ScrollView mScrollView;
     private View vStatusContainer;
@@ -151,7 +150,8 @@ public class MainFragment extends I2PFragmentBase {
         View v = inflater.inflate(R.layout.fragment_main, container, false);
 
         mConsoleLights = (ImageView) v.findViewById(R.id.console_lights);
-        mOnOffButton = (LongToggleButton) v.findViewById(R.id.router_onoff_button);
+        mOnOffButton = v.findViewById(R.id.router_onoff_button);
+        routerHint = v.findViewById(R.id.router_hint);
         vGracefulButtons = (LinearLayout) v.findViewById(R.id.router_graceful_buttons);
         mScrollView = (ScrollView) v.findViewById(R.id.main_scrollview);
         vStatusContainer = v.findViewById(R.id.status_container);
@@ -167,42 +167,40 @@ public class MainFragment extends I2PFragmentBase {
 
         updateState(lastRouterState);
 
-        mOnOffButton.setOnLongClickListener(new View.OnLongClickListener() {
-
-            public boolean onLongClick(View view) {
-                boolean on = ((ToggleButton) view).isChecked();
-                if (on) {
-                    mCallback.onStartRouterClicked();
-                    updateOneShot();
-                    checkFirstStart();
-                } else if (mCallback.onGracefulShutdownClicked())
-                    updateOneShot();
-                return true;
+        mOnOffButton.setOnClickListener(view -> {
+            if (!mCallback.shouldShowOnOff()) return;
+            if (mCallback.shouldBeOn()) {
+                confirmStop(false);
+            } else {
+                mCallback.onStartRouterClicked();
+                updateOneShot();
+                checkFirstStart();
             }
         });
-
-        Button gb = (Button) v.findViewById(R.id.button_shutdown_now);
-        gb.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                if (mCallback.isGracefulShutdownInProgress())
-                    if (mCallback.onStopRouterClicked())
-                        updateOneShot();
-                return true;
-            }
-        });
-        gb = (Button) v.findViewById(R.id.button_cancel_graceful);
-        gb.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override
-            public boolean onLongClick(View view) {
-                if (mCallback.isGracefulShutdownInProgress())
-                    if (mCallback.onCancelGracefulShutdownClicked())
-                        updateOneShot();
-                return true;
-            }
+        v.findViewById(R.id.button_shutdown_now).setOnClickListener(view -> confirmStop(true));
+        v.findViewById(R.id.button_cancel_graceful).setOnClickListener(view -> {
+            if (mCallback.isGracefulShutdownInProgress() && mCallback.onCancelGracefulShutdownClicked())
+                updateOneShot();
         });
 
         return v;
+    }
+
+    private void confirmStop(boolean immediate) {
+        new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(immediate ? R.string.router_stop_now : R.string.router_stop)
+                .setMessage(immediate ? R.string.router_confirm_now : R.string.router_confirm_stop)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(immediate ? R.string.router_stop_now : R.string.router_stop,
+                        (dialog, which) -> {
+                            if (!isAdded() || getView() == null) return;
+                            if (immediate && mCallback.isGracefulShutdownInProgress())
+                                mCallback.onStopRouterClicked();
+                            else if (!immediate && mCallback.shouldBeOn() &&
+                                    !mCallback.isGracefulShutdownInProgress())
+                                mCallback.onGracefulShutdownClicked();
+                            updateOneShot();
+                        }).show();
     }
 
     @Override
@@ -307,12 +305,27 @@ public class MainFragment extends I2PFragmentBase {
 
     private void updateVisibility() {
         boolean showOnOff = mCallback.shouldShowOnOff();
-        mOnOffButton.setVisibility(showOnOff ? View.VISIBLE : View.GONE);
-
         boolean isOn = mCallback.shouldBeOn();
-        mOnOffButton.setChecked(isOn);
-
         boolean isGraceful = mCallback.isGracefulShutdownInProgress();
+        boolean offline = !Connectivity.isConnected(requireContext());
+        // A stopped activity can miss the final service broadcast.
+        // A live action always takes precedence over a cached transition.
+        boolean starting = !showOnOff && lastRouterState == State.STARTING;
+        boolean stopping = !showOnOff && lastRouterState != null && Util.isStopping(lastRouterState);
+        mOnOffButton.setVisibility(isGraceful ? View.GONE : View.VISIBLE);
+        mOnOffButton.setEnabled(showOnOff);
+        int label = starting ? R.string.notification_status_starting :
+                stopping ? R.string.notification_status_stopping :
+                isOn ? R.string.router_stop : R.string.router_start;
+        if (!getString(label).contentEquals(mOnOffButton.getText()))
+            mOnOffButton.setText(label);
+        int hint = offline ? R.string.router_offline_hint :
+                starting ? R.string.router_start_hint :
+                isOn && lastRouterState == State.RUNNING ? R.string.router_tunnel_hint :
+                !isOn && !stopping ? R.string.router_tabs_hint : 0;
+        routerHint.setVisibility(hint != 0 && !isGraceful ? View.VISIBLE : View.GONE);
+        if (hint != 0 && !getString(hint).contentEquals(routerHint.getText()))
+            routerHint.setText(hint);
         vGracefulButtons.setVisibility(isGraceful ? View.VISIBLE : View.GONE);
         if (isOn && isGraceful) {
             RouterContext ctx = getRouterContext();

@@ -1,0 +1,12 @@
+<resources>
+    <string name="router_start">Start I2P</string>
+    <string name="router_stop">Stop I2P</string>
+    <string name="router_stop_now">Stop now</string>
+    <string name="router_cancel_stop">Cancel shutdown</string>
+    <string name="router_confirm_stop">I2P will stop after the tunnels it serves expire. You can cancel during the countdown.</string>
+    <string name="router_confirm_now">Stop immediately? This interrupts active tunnels.</string>
+    <string name="router_tabs_hint">Start I2P to use Tunnels and Addresses.</string>
+    <string name="router_start_hint">Preparing the router. Connecting to peers may take a few minutes.</string>
+    <string name="router_tunnel_hint">Router started. Waiting for client tunnels.</string>
+    <string name="router_offline_hint">Connect to Wi-Fi or mobile data to use I2P, Tunnels and Addresses.</string>
+</resources>
