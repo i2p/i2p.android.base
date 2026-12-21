@@ -203,19 +203,20 @@ public class TunnelEntryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHo
 
             case R.layout.listitem_i2ptunnel:
                 final TunnelViewHolder tvh = (TunnelViewHolder) holder;
-                final TunnelEntry tunnel = getTunnel(position);
+                final Row row = rows.get(position);
+                final TunnelEntry tunnel = row.entry;
 
-                tvh.status.setImageDrawable(tunnel.getStatusIcon());
+                tvh.status.setImageDrawable(tunnel.getStatusIcon(row.status));
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN)
-                    tvh.status.setBackgroundDrawable(tunnel.getStatusBackground());
+                    tvh.status.setBackgroundDrawable(tunnel.getStatusBackground(row.status));
                 else
-                    tvh.status.setBackground(tunnel.getStatusBackground());
+                    tvh.status.setBackground(tunnel.getStatusBackground(row.status));
                 ViewCompat.setTransitionName(tvh.status,
                         "status" + tunnel.getId());
 
-                tvh.name.setText(rows.get(position).name);
-                tvh.description.setText(rows.get(position).description);
-                tvh.interfacePort.setText(rows.get(position).link);
+                tvh.name.setText(row.name);
+                tvh.description.setText(row.description);
+                tvh.interfacePort.setText(row.link);
 
                 tvh.itemView.setSelected(mTwoPane.isTwoPane() && position == mActivatedPosition);
                 tvh.itemView.setOnClickListener(new View.OnClickListener() {

@@ -280,7 +280,11 @@ public class TunnelEntry {
     }
 
     public Drawable getStatusIcon() {
-        switch (getStatus()) {
+        return getStatusIcon(getStatus());
+    }
+
+    Drawable getStatusIcon(int status) {
+        switch (status) {
         case STANDBY:
             return mContext.getResources()
                     .getDrawable(R.drawable.ic_schedule_black_24dp);
@@ -295,7 +299,11 @@ public class TunnelEntry {
     }
 
     public Drawable getStatusBackground() {
-        switch (getStatus()) {
+        return getStatusBackground(getStatus());
+    }
+
+    Drawable getStatusBackground(int status) {
+        switch (status) {
             case STANDBY:
             case STARTING:
                 return mContext.getResources()
