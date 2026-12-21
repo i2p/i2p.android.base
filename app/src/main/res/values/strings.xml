@@ -233,6 +233,7 @@
     <string name="label_router">Public addresses</string>
     <string name="label_private">Private addresses</string>
     <string name="addressbook_is_empty">Addressbook is empty</string>
+    <string name="addressbook_no_matches">No matching addresses. Clear the search to see all entries.</string>
     <string name="addressbook_search_header">%s found</string>
 
     <string name="addressbook_add_wizard_k_name">Name</string>
