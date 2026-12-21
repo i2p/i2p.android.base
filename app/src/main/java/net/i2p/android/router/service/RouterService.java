@@ -150,14 +150,13 @@ public class RouterService extends Service {
             Util.d(this + " RESTARTING");
         }
         synchronized(_stateLock) {
-            if(_state != State.INIT) //return START_STICKY;
-            {
-                return START_NOT_STICKY;
-            }
-            // Promote before starting any worker, including on restart. Android can
-            // revoke the background-start exemption after the receiver returns.
+            // A new foreground start has its own deadline, even if the service
+            // survived a network stop. Preserve the status of an existing router.
             try {
-                _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
+                if (_state == State.INIT || _statusBar.getNote() == null)
+                    _statusBar.replace(StatusBar.ICON_STARTING, R.string.notification_status_starting);
+                else if (_state == State.WAITING)
+                    _statusBar.replace(StatusBar.ICON_WAITING_NETWORK, R.string.notification_status_waiting);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
                     startForeground(1337, _statusBar.getNote(), FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
                 else
@@ -168,6 +167,9 @@ public class RouterService extends Service {
                 stopSelf();
                 return START_NOT_STICKY;
             }
+            if (_state != State.INIT)
+                return START_NOT_STICKY;
+
             _receiver = new I2PReceiver(this);
             if(Connectivity.isConnected(this)) {
                 if(restart) {
